@@ -1,0 +1,224 @@
+{
+  "specVersion": 0,
+  "meta": {
+    "book": "format-tour",
+    "concept": "cache-hit-ratio",
+    "title": "Cache hit ratio (형식 예시)",
+    "depth": "skim",
+    "basis": "tutor-knowledge",
+    "author": "hand",
+    "createdAt": "2026-12-21",
+    "partial": true,
+    "note": "블록 종류를 하나씩 보여주기 위한 형식 예시. 특정 책의 내용이 아니다."
+  },
+  "steps": [
+    {
+      "id": "guess",
+      "stage": 0,
+      "title": "cache를 앞에 두면",
+      "blocks": [
+        {
+          "type": "scenario",
+          "text": "조회 API가 느려서 앞에 cache를 두려 합니다. cache에 있으면 **1ms**, 없으면 DB까지 다녀와서 **101ms**가 걸립니다."
+        },
+        {
+          "type": "choice",
+          "id": "q-guess",
+          "prompt": "request 10건 중 9건이 cache에서 해결된다면, 남은 문제는 어디에 있을까요?",
+          "note": "정답을 기대하는 질문이 아닙니다. 지금 드는 생각을 고르세요.",
+          "options": [
+            { "label": "문제는 거의 사라진다. 대부분이 1ms다", "verdict": "open", "feedback": "대부분의 request는 그렇습니다. 다음 화면에서 평균을 직접 계산해 보면 나머지 1건이 얼마나 큰지 보입니다." },
+            { "label": "cache에 없는 1건이 여전히 평균을 끌어올린다", "verdict": "open", "feedback": "그 방향입니다. 다음 화면에서 숫자로 확인합니다." }
+          ],
+          "giveUp": "괜찮습니다. 다음 화면에서 평균을 직접 계산해 봅니다."
+        }
+      ]
+    },
+    {
+      "id": "average",
+      "stage": 2,
+      "title": "hit ratio와 평균 response time",
+      "blocks": [
+        {
+          "type": "prose",
+          "text": "request 중 cache에서 해결되는 비율을 **hit ratio**라고 합니다. 평균 response time은 두 경우를 비율대로 섞은 값입니다."
+        },
+        {
+          "type": "flow",
+          "id": "fig-path",
+          "legend": [
+            { "tone": "primary", "label": "cache에서 끝나는 request" },
+            { "tone": "accent", "label": "DB까지 가는 request" }
+          ],
+          "nodes": [
+            { "id": "client", "label": "client", "col": 0 },
+            { "id": "cache", "label": "cache", "col": 1 },
+            { "id": "db", "label": "DB", "col": 2 }
+          ],
+          "scenes": [
+            {
+              "id": "miss",
+              "label": "cache에 없을 때",
+              "edges": [
+                { "from": "client", "to": "cache", "tone": "primary", "label": "항상 1ms" },
+                { "from": "cache", "to": "db", "tone": "accent", "label": "없으면 +100ms" }
+              ],
+              "text": "모든 request는 먼저 cache에 갑니다. cache에 없는 request만 DB까지 이어집니다."
+            }
+          ]
+        },
+        {
+          "type": "numeric",
+          "id": "q-average",
+          "prompt": "평균 response time을 계산해 보세요.",
+          "fields": [
+            {
+              "id": "at-90",
+              "label": "hit ratio가 90%일 때",
+              "answer": 11,
+              "unit": "ms",
+              "check": "0.9 * 1 + 0.1 * 101",
+              "explain": "0.9 × 1 + 0.1 × 101 = 11입니다. 10건 중 1건이 평균을 11배로 만듭니다.",
+              "nudge": "빠른 request와 느린 request를 각각의 비율로 곱해서 더했는지 확인해 보세요."
+            },
+            {
+              "id": "at-99",
+              "label": "hit ratio가 99%일 때",
+              "answer": 2,
+              "unit": "ms",
+              "check": "0.99 * 1 + 0.01 * 101",
+              "explain": "0.99 × 1 + 0.01 × 101 = 2입니다.",
+              "nudge": "느린 request의 비율이 얼마로 줄었는지부터 적어 보세요."
+            }
+          ],
+          "hint": "평균 = hit ratio × 1ms + (1 − hit ratio) × 101ms 입니다.",
+          "giveUp": "90%일 때는 0.9 × 1 + 0.1 × 101 = 11ms, 99%일 때는 0.99 × 1 + 0.01 × 101 = 2ms입니다.",
+          "feedback": {
+            "allCorrect": "hit ratio는 9%p 올랐는데 평균은 11ms에서 2ms로 줄었습니다.",
+            "otherwise": "그래프가 열렸습니다. 막대의 높이와 비교해 보고 다시 계산해 보세요."
+          }
+        },
+        {
+          "type": "bars",
+          "id": "fig-average",
+          "revealAfter": "q-average",
+          "legend": [{ "tone": "primary", "label": "평균 response time" }],
+          "x": { "label": "hit ratio(%)", "unit": "%", "max": 110, "ticks": [50, 90, 99] },
+          "y": { "label": "평균 response time(ms)", "unit": "ms", "max": 60, "ticks": [0, 20, 40, 60] },
+          "views": [
+            {
+              "id": "all",
+              "label": "전체",
+              "bars": [
+                { "x": 50, "value": 51, "tone": "primary" },
+                { "x": 90, "value": 11, "tone": "primary" },
+                { "x": 99, "value": 2, "tone": "primary" }
+              ]
+            }
+          ],
+          "caption": "cache 1ms, DB 왕복 100ms를 가정한 계산값입니다."
+        }
+      ]
+    },
+    {
+      "id": "misses",
+      "stage": 2,
+      "title": "봐야 할 것은 miss",
+      "blocks": [
+        {
+          "type": "predict",
+          "id": "q-load",
+          "prompt": "hit ratio가 90%에서 99%로 오르면, DB로 가는 request는 몇 % 줄어들까요?",
+          "min": 0,
+          "max": 100,
+          "start": 50,
+          "unit": "%",
+          "answer": 90,
+          "tolerance": 5,
+          "check": "(0.10 - 0.01) / 0.10 * 100",
+          "answerNote": "10건이 1건으로",
+          "feedback": {
+            "close": "맞게 보셨습니다.",
+            "high": "조금 높게 보셨습니다.",
+            "low": "hit ratio가 오른 폭(9%p)이 아니라, miss가 줄어든 폭을 봐야 합니다."
+          },
+          "reveal": "100건 중 DB로 가던 10건이 1건이 됩니다. cache의 효과는 hit ratio가 아니라 **miss ratio**로 읽어야 합니다.",
+          "giveUp": "답은 90%입니다."
+        },
+        {
+          "type": "strip",
+          "id": "fig-sorted",
+          "revealAfter": "q-load",
+          "legend": [
+            { "tone": "primary", "label": "1ms (cache)" },
+            { "tone": "accent", "label": "101ms (DB)" }
+          ],
+          "markerLabel": "p95의 위치",
+          "strips": [
+            {
+              "title": "hit ratio 90%: request 100건을 빠른 순으로",
+              "segments": [
+                { "count": 90, "tone": "primary", "value": "1ms" },
+                { "count": 10, "tone": "accent", "value": "101ms" }
+              ],
+              "marker": 95,
+              "left": "가장 빠름",
+              "right": "p95 = 101ms"
+            }
+          ]
+        },
+        {
+          "type": "sandbox",
+          "id": "fig-ratio",
+          "revealAfter": "q-load",
+          "src": "sandbox/hit-ratio.html",
+          "title": "hit ratio를 바꾸면 request 100건 중 DB로 가는 건수와 평균 response time이 어떻게 변하는지 보여준다."
+        }
+      ]
+    },
+    {
+      "id": "recall",
+      "stage": 7,
+      "title": "내 말로 설명하기",
+      "blocks": [
+        {
+          "type": "free",
+          "id": "q-explain",
+          "prompt": "동료가 “hit ratio를 90%에서 99%로 올려 봐야 9% 개선”이라고 말합니다. 어디가 틀렸는지 설명해 보세요.",
+          "rubric": [
+            "DB로 가는 request가 10%에서 1%로, 즉 10분의 1로 줄어든다는 점",
+            "평균 response time이 miss인 request의 비율에 좌우된다는 점"
+          ],
+          "pitfalls": [
+            {
+              "logic": "hit ratio의 차이(9%p)를 그대로 개선 폭으로 읽는다",
+              "probe": "100건 중 DB로 가는 request가 각각 몇 건인지 세어 보면 어떻게 달라지나요?"
+            }
+          ],
+          "hint": "hit인 request가 아니라 miss인 request의 수를 비교해 보세요.",
+          "giveUp": "miss인 request가 100건 중 10건에서 1건으로 줄어듭니다. DB의 load와 느린 response가 10분의 1이 됩니다.",
+          "modelAnswer": "봐야 할 것은 miss ratio입니다. 10%에서 1%로 줄면 DB로 가는 request와 느린 response가 10분의 1이 되고, 평균 response time도 11ms에서 2ms로 줄어듭니다."
+        },
+        {
+          "type": "prose",
+          "tone": "note",
+          "label": "참고",
+          "text": "실제 시스템에서는 cache miss가 난 request가 한꺼번에 DB로 몰리는 문제도 함께 다룹니다.",
+          "uncertain": "형식 예시를 위해 넣은 문장이며 출처를 확인하지 않았다."
+        },
+        {
+          "type": "prose",
+          "tone": "aside",
+          "text": "이 수업은 블록 종류를 보여주기 위한 예시입니다."
+        }
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "type": "recall",
+      "q": "cache의 효과를 hit ratio가 아니라 무엇으로 읽어야 하나?",
+      "a": "miss ratio. DB로 가는 request와 느린 response의 수가 여기에 비례한다."
+    }
+  ]
+}

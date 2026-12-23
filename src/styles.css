@@ -1,0 +1,306 @@
+/*
+ * Tokens. Surfaces, labels, fills and the accent take the web values of the Apple design skill
+ * (its references/tokens.md); the status colours and the chart tones are this project's own.
+ * --c1 and --c2 are the two chart tones (primary, accent); both pairs passed the palette validator.
+ * Text pairs are checked by .check/contrast.ts.
+ */
+:root {
+  color-scheme: light dark;
+  --bg: #f2f2f7;      /* the window, behind the sheet */
+  --sheet: #ffffff;   /* the sheet: the screen being studied */
+  --well: #f2f2f7;    /* set into the sheet: the figure stage, a figure in the reading column */
+  --cell: #f2f2f7;    /* a control on the sheet: an option, a field */
+  --panel: #f2f2f7;   /* a plain grouped surface outside the lesson */
+  --glow: rgba(0, 122, 255, .07);
+  --lift: 0 0 0 .5px rgba(60, 60, 67, .16), 0 24px 80px rgba(0, 0, 0, .09);
+  --fg: #000000; --mutfg: rgba(60, 60, 67, .73);
+  --mut: rgba(120, 120, 128, .12); --mut2: rgba(120, 120, 128, .2);
+  --bd: rgba(60, 60, 67, .29);
+  /* The accent has three jobs: a filled control with white text, blue text, and the focus ring. */
+  --pri: #0071ec; --prifg: #ffffff; --pritx: #0062ce; --ring: #007aff;
+  --ok: #0f7a2a; --bad: #c62f30; --onstatus: #ffffff;
+  --c1: #257de0; --c2: #f47230;
+  /* Only the bars and the lesson list are translucent. Content never is. */
+  --glass: rgba(255, 255, 255, .72); --sidebg: rgba(242, 242, 247, .8); --seg-on: #ffffff;
+  --side-w: 260px; --bar-h: 52px;
+  --ease: cubic-bezier(.32, .72, 0, 1);
+  --font: -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #09090b; --sheet: #17171a; --well: #0e0e11; --cell: #222226; --panel: #1c1c1e;
+    --glow: rgba(10, 132, 255, .13);
+    --lift: 0 0 0 1px rgba(255, 255, 255, .07), 0 40px 120px rgba(0, 0, 0, .7);
+    --fg: #ffffff; --mutfg: rgba(235, 235, 245, .6);
+    --mut: rgba(120, 120, 128, .24); --mut2: rgba(120, 120, 128, .36);
+    --bd: rgba(84, 84, 88, .6);
+    --pri: #0974df; --pritx: #3f9eff; --ring: #0a84ff;
+    --ok: #53c556; --bad: #f07676; --onstatus: #000000;
+    --c1: #338ced; --c2: #e76624;
+    --glass: rgba(28, 28, 30, .72); --sidebg: rgba(28, 28, 30, .8); --seg-on: #636366;
+  }
+}
+@media (prefers-contrast: more) {
+  :root { --mutfg: rgba(60, 60, 67, .85); --bd: rgba(60, 60, 67, .7); }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --mutfg: rgba(235, 235, 245, .8); --bd: rgba(235, 235, 245, .5); }
+}
+html, body { background: var(--bg); }
+body { margin: 0; }
+
+/* Type runs on one scale: 12, 13, 15, 16, 17, 18 (reading), 20, 24, 30. */
+.app {
+  color: var(--fg); font-family: var(--font); font-size: 17px; line-height: 1.65; -webkit-font-smoothing: antialiased;
+  /* Korean breaks between words, not inside them. */
+  word-break: keep-all; overflow-wrap: break-word;
+  display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100dvh;
+}
+.app.docked { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+.app * { box-sizing: border-box; }
+.app p { margin: 0 0 10px; }
+.app button, .app input, .app textarea { font: inherit; color: inherit; }
+.app :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.app code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .88em; background: var(--mut); padding: 1px 5px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* lesson list: beside the lesson when docked, over it otherwise */
+.side { position: sticky; top: 0; height: 100dvh; overflow-y: auto; padding: 0 12px 24px; background: var(--sidebg); border-right: .5px solid var(--bd);
+  -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+.app:not(.docked) .side { position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(300px, 86vw); box-shadow: 0 0 48px rgb(0 0 0 / .16); animation: slide-in .3s var(--ease); }
+.scrim { position: fixed; inset: 0; z-index: 39; border: 0; padding: 0; background: rgb(0 0 0 / .28); animation: fade-in .2s ease-out; }
+@keyframes slide-in { from { transform: translateX(-100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+.brand { height: var(--bar-h); display: flex; align-items: center; padding: 0 10px; margin: 0 0 4px !important; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+.side section + section { margin-top: 20px; }
+.side h2 { font-size: 13px; font-weight: 600; color: var(--mutfg); margin: 0 0 4px; padding: 0 10px; line-height: 1.4; }
+.files { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.files button { width: 100%; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; align-items: start; text-align: left;
+  background: transparent; border: 0; border-radius: 10px; padding: 11px 10px; min-height: 44px; font-size: 15px; line-height: 1.45; cursor: pointer; transition: background .15s ease-out; }
+.files button:hover { background: var(--mut); }
+.files button[aria-current] { background: var(--mut); color: var(--pritx); font-weight: 600; }
+.files .ch { font-size: 13px; line-height: 22px; font-weight: 400; color: var(--mutfg); font-variant-numeric: tabular-nums; }
+.files .name:first-child { grid-column: 1 / -1; }
+.files small { display: block; font-size: 12px; font-weight: 400; color: var(--mutfg); word-break: break-all; }
+
+/* the window's toolbar */
+.frame { min-width: 0; min-height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(1100px 520px at 50% -8%, var(--glow), transparent 70%) no-repeat; }
+.bar { position: sticky; top: 0; z-index: 20; flex: none; height: var(--bar-h); display: flex; align-items: center; gap: 6px; padding: 0 16px 0 8px;
+  background: var(--glass); border-bottom: .5px solid var(--bd); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+.tool { flex: none; width: 44px; height: 44px; display: grid; place-items: center; background: transparent; border: 0; border-radius: 10px; color: var(--mutfg); cursor: pointer;
+  transition: background .15s ease-out, transform .15s ease-out; }
+.tool:hover { background: var(--mut); }
+.tool:active { transform: scale(.97); }
+.where { margin: 0 !important; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* The lesson: what is being studied and how far along, then the current screen as one sheet in the middle of the window. */
+.app { --avail: 100vw; }
+.app.docked { --avail: calc(100vw - var(--side-w)); }
+/* --read-w is the reading column and stays the same on every screen, so nothing rewraps when the sheet opens for the stage.
+   --stage-w is how wide the stage is once open; a window without room has none and keeps figures in the column. */
+.main { --pad: 40px; --read-w: min(760px, var(--avail) - 32px); --stage-w: 0px;
+  flex: 1; min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.main.wide { --pad: clamp(32px, var(--avail) * .032, 52px); --read-w: min(720px, var(--avail) * .44); --stage-w: min(880px, var(--avail) - var(--read-w) - 48px); }
+
+/* The heading is as wide as the sheet at its widest, so the two share their edges when the stage is open. */
+.head { width: min(100% - 48px, var(--read-w) + var(--stage-w) - 16px); margin: 0 auto; padding: 20px 0 22px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
+.head h1 { grid-area: 1 / 1; }
+.crumb { grid-area: 1 / 2; display: flex; align-items: center; gap: 8px; margin: 0 !important; font-size: 15px; line-height: 1.4; color: var(--mutfg); }
+.stages, .proto { grid-column: 1 / -1; }
+.crumb b { color: var(--fg); font-weight: 600; }
+.depth { font-size: 12px; background: var(--sheet); box-shadow: 0 0 0 .5px var(--bd); border-radius: 999px; padding: 0 9px; line-height: 22px; }
+.head h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.02em; margin: 0 0 14px; }
+.stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
+.stages li { display: grid; gap: 8px; min-width: 0; }
+.stages .track { height: 4px; border-radius: 2px; background: var(--mut2); overflow: hidden; }
+.stages .fill { display: block; height: 100%; background: var(--pri); transform-origin: left; transition: transform .35s var(--ease); }
+.stages .done .fill { opacity: .5; }
+/* A stage this lesson does not have. */
+.stages .none .track { background: transparent; border: 1px dashed var(--bd); }
+.stages .num { font-size: 12px; line-height: 1.3; color: var(--mutfg); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stages .cur .num { color: var(--pritx); font-weight: 600; }
+.proto { font-size: 12px; color: var(--mutfg); margin: 12px 0 0 !important; }
+
+/* The sheet. It is at least as tall as the window allows (up to a limit), so the way on sits in the same place from screen to screen.
+   Its second column is the stage, shut until a figure is drawn; opening it is the one move of the screen. */
+.deck { min-width: 0; padding: 0 16px 24px; display: grid; align-content: start; justify-content: center; }
+.lesson { min-width: 0; min-height: min(100%, 800px); display: grid; grid-template: minmax(0, 1fr) auto / var(--read-w) 0px;
+  background: var(--sheet); border-radius: 32px; box-shadow: var(--lift); transition: grid-template-columns .5s var(--ease); }
+.lesson.paired { grid-template-columns: var(--read-w) var(--stage-w); }
+.step { grid-area: 1 / 1 / -1 / -1; min-width: 0; display: grid; grid-template: subgrid / subgrid; }
+.step[hidden] { display: none; }
+.col { grid-area: 1 / 1; min-width: 0; padding: 44px var(--pad) 28px; }
+
+/* one screen */
+.eyebrow { font-size: 15px; font-weight: 600; color: var(--pritx); margin: 0 0 6px !important; }
+.stephead h2 { font-size: 30px; line-height: 38px; font-weight: 700; letter-spacing: -.02em; margin: 0; text-wrap: balance; }
+.stephead h2:focus { outline: none; }
+.body { padding: 18px 0 0; display: grid; gap: 18px; align-content: start; font-size: 18px; line-height: 1.7; }
+.body > * { min-width: 0; }
+.blk > p, .blk > .fbslot { margin: 0; }
+/* What an answer opens arrives rather than appears: the motion ties it to the answer just given. */
+.blk.arrive { animation: arrive .35s var(--ease) both; }
+@keyframes arrive { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+
+/* The stage: a well set into the sheet, as tall as the sheet, with the figure in the middle of what is in view.
+   Its contents keep their full width while the sheet opens, so the figure is uncovered rather than stretched. */
+/* Clipped, not scrolled: a scrolling box here would stop the figure from following the window. */
+.stage { grid-area: 1 / 2; min-width: 0; margin: 14px 14px 0 0; border-radius: 22px; background: var(--well); overflow: clip; }
+.stagein { position: sticky; top: calc(var(--bar-h) + 14px); width: calc(var(--stage-w) - 14px); height: min(100%, 100dvh - var(--bar-h) - 126px); overflow-y: auto;
+  display: flex; flex-direction: column; gap: 28px; padding: 36px clamp(24px, var(--stage-w) * .055, 48px);
+  animation: stage-in .5s var(--ease) both; }
+@keyframes stage-in { from { opacity: 0; transform: translateX(32px); } }
+.stagein > .blk { flex: none; width: 100%; }
+.stagein > .blk:first-child { margin-top: auto; }
+.stagein > .blk:last-child { margin-bottom: auto; }
+.stagein > .blk + .blk { border-top: .5px solid var(--bd); padding-top: 28px; }
+.stage:not(.settled) :is(.flow-line, .flow-dot, .flow-label) { animation-play-state: paused; }
+
+/* The way on runs along the bottom of the sheet, and stays at the bottom of the window when the sheet is taller than it. */
+.foot { grid-area: 2 / 1 / 3 / -1; position: sticky; bottom: 0; z-index: 10; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 16px 18px 18px var(--pad);
+  background: var(--sheet); border-radius: 0 0 32px 32px; }
+.foot .pos { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 14px; font-size: 13px; line-height: 1.4; color: var(--mutfg); }
+.dots { flex: none; display: flex; gap: 6px; }
+.dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--mut2); transition: width .3s var(--ease), background .3s ease-out; }
+.dots .past { background: color-mix(in srgb, var(--pri) 55%, transparent); }
+.dots .on { width: 20px; background: var(--fg); }
+.foot .count { flex: none; font-variant-numeric: tabular-nums; }
+.foot .why { flex: 1; min-width: 0; text-align: right; text-wrap: balance; }
+.foot .btn { min-height: 48px; border-radius: 15px; padding: 0 22px; font-size: 17px; }
+.foot .next { min-width: 112px; }
+
+/* text */
+.scenario { border-left: 3px solid var(--mut2); padding: 2px 0 2px 16px; }
+.scenario .lbl { display: block; font-size: 13px; font-weight: 600; color: var(--mutfg); margin-bottom: 2px; }
+.small { font-size: 13px; line-height: 1.55; color: var(--mutfg); }
+.uncertain { display: inline-block; font-size: 12px; font-weight: 600; line-height: 20px; background: var(--mut); border-radius: 6px; padding: 0 6px; margin-right: 6px; color: var(--mutfg); }
+
+/* questions sit straight on the sheet; only the things that are operated have a surface of their own */
+.q { padding-top: 6px; }
+.qk { font-size: 13px; font-weight: 600; color: var(--mutfg); margin: 0 0 2px !important; }
+.qt { font-size: 20px; font-weight: 600; line-height: 1.45; margin: 0 0 16px !important; }
+.q > .small { margin: -6px 0 14px; }
+.choices { display: grid; gap: 8px; }
+.choice { --tone: var(--pri); --tonefg: var(--prifg); display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; text-align: left;
+  background: var(--cell); border: 1px solid transparent; border-radius: 16px; padding: 13px 16px; min-height: 56px; font-size: 17px; line-height: 1.55; cursor: pointer;
+  transition: background .15s ease-out, box-shadow .15s ease-out, transform .15s ease-out; }
+.choice .key { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-size: 13px; font-weight: 700; line-height: 1;
+  background: var(--mut); transition: background .15s ease-out, color .15s ease-out; }
+/* The letter is in the text colour: on its tinted badge the secondary colour falls just short of 4.5:1. */
+.choice .key { color: var(--fg); }
+.choice:hover { background: color-mix(in srgb, var(--fg) 4%, var(--cell)); }
+.choice:active { transform: scale(.985); }
+.choice[data-verdict="correct"] { --tone: var(--ok); --tonefg: var(--onstatus); }
+.choice[data-verdict="wrong"] { --tone: var(--bad); --tonefg: var(--onstatus); }
+.choice[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--tone); background: color-mix(in srgb, var(--tone) 8%, var(--cell)); }
+.choice[aria-pressed="true"] .key { background: var(--tone); color: var(--tonefg); }
+/* "모르겠다" is a way out, not one of the answers. */
+.choice.idk { background: transparent; border: 1px dashed var(--bd); color: var(--mutfg); }
+.btn { text-align: center; background: var(--mut); border: 0; border-radius: 14px; padding: 0 18px; min-height: 44px; min-width: 44px; font-size: 16px; font-weight: 600; cursor: pointer;
+  transition: background .15s ease-out, transform .15s ease-out, opacity .15s ease-out, filter .15s ease-out; }
+.btn:not(:disabled):hover { background: var(--mut2); }
+.btn:not(:disabled):active { transform: scale(.97); opacity: .85; }
+.btn.pri { background: var(--pri); color: var(--prifg); }
+.btn.pri:not(:disabled):hover { background: var(--pri); filter: brightness(1.08); }
+.btn.ghost { background: transparent; color: var(--pritx); font-weight: 500; padding: 0 12px; }
+.btn.ghost:not(:disabled):hover { background: var(--mut); }
+.btn:disabled { background: var(--mut); color: var(--mutfg); opacity: .6; cursor: not-allowed; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.acts { margin-top: 14px; }
+.fbslot { margin-top: 16px; display: grid; gap: 12px; }
+.fbslot:empty { display: none; }
+/* A response is marked by a rule in its colour, not boxed: it is something to read, not to operate. */
+.fb { --tone: var(--mutfg); display: flex; gap: 10px; align-items: flex-start; padding: 2px 0 2px 14px; border-left: 3px solid var(--mut2); font-size: 16px; line-height: 1.6; }
+.fb > div { min-width: 0; }
+.fb svg { flex: none; margin-top: 5px; color: var(--tone); }
+.fb.ok { --tone: var(--ok); } .fb.no { --tone: var(--bad); }
+.fb:is(.ok, .no) { border-left-color: var(--tone); }
+.fb b.tag { margin-right: 4px; }
+.fb ul { margin: 6px 0 0; padding-left: 18px; }
+/* The fields share one set of columns so the inputs line up whatever the units are. */
+.fields { display: grid; grid-template-columns: 1fr 112px auto; gap: 10px 0; }
+.field { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; font-size: 16px; line-height: 1.5; }
+.field label { padding-right: 12px; }
+.field .unit { color: var(--mutfg); font-size: 13px; }
+.field .unit:not(:empty) { padding-left: 8px; }
+.field input { width: 100%; border: 0; background: var(--cell); box-shadow: inset 0 0 0 .5px var(--bd); border-radius: 12px; padding: 8px 12px; min-height: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.field .mark { grid-column: 1 / -1; font-size: 13px; }
+.mark.ok { color: var(--ok); } .mark.no { color: var(--bad); }
+.answerbox { display: block; width: 100%; min-height: 112px; border: 0; background: var(--cell); box-shadow: inset 0 0 0 .5px var(--bd); border-radius: 14px; padding: 12px 14px; resize: vertical; line-height: 1.6; }
+
+/* figures: the drawing, its controls and its notes are one unit. In the reading column it is a well of its own; on the stage, the stage is the well. */
+.exhibit { font-size: 16px; line-height: 1.6; }
+.body .exhibit { background: var(--well); border-radius: 22px; padding: 20px; }
+.exhibit > :first-child { margin-top: 0; }
+.exhibit > :last-child { margin-bottom: 0; }
+.exhibit > p { margin: 12px 0 0; }
+.exhibit > .row, .exhibit > .seg:first-child { margin-bottom: 14px; }
+.exhibit > .row { justify-content: space-between; }
+.exhibit > .row .replay { margin-left: auto; }
+.exhibit > .fig + .seg { margin-top: 12px; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 9px; background: var(--mut); }
+.seg button { position: relative; min-height: 32px; min-width: 44px; padding: 0 12px; background: none; border: 0; border-radius: 7px; font-size: 14px; font-weight: 500; line-height: 1.3; cursor: pointer;
+  transition: background .15s ease-out; }
+/* The control looks 32 high and is 44 high to the pointer. */
+.seg button::before { content: ""; position: absolute; inset: -6px 0; }
+.seg button:hover { background: var(--mut); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 3px 8px rgb(0 0 0 / .06); }
+.fig { margin: 0; position: relative; }
+.fig svg { display: block; width: 100%; height: auto; }
+.fig svg + svg { margin-top: 12px; }
+.fig text { fill: var(--mutfg); font-size: 12px; font-family: inherit; }
+.fig text.strong { fill: var(--fg); font-weight: 600; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--mutfg); margin-bottom: 4px; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+.legend .primary { background: var(--c1); border-radius: 50%; } .legend .accent { background: var(--c2); border-radius: 2px; }
+.cap { font-size: 12px; line-height: 1.5; color: var(--mutfg); margin: 4px 0 0 !important; }
+.axes { margin: 2px 0 0 !important; font-size: 12px; color: var(--mutfg); text-align: center; }
+.axes b { font-weight: 600; }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font-size: 12px; line-height: 1.5; padding: 3px 7px; border-radius: 6px; transform: translate(-50%, -130%); white-space: nowrap; }
+.readout { font-size: 14px; margin: 6px 0 !important; font-variant-numeric: tabular-nums; }
+.readout b { font-size: 18px; }
+.ctl { display: grid; grid-template-columns: 150px 1fr 76px; gap: 10px; align-items: center; font-size: 13px; margin: 6px 0; }
+.ctl output { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.app input[type=range] { width: 100%; accent-color: var(--pri); min-height: 28px; }
+.locked { opacity: .45; }
+.sandbox { display: block; width: 100%; border: 0; }
+.replay { min-height: 36px; font-size: 14px; }
+
+/* Flow playback. The resting state is the finished drawing, so nothing is lost when motion is off. */
+.flow-line { animation: flow-draw .6s ease-out both; }
+.flow-dot { opacity: 0; animation: flow-travel .6s ease-out forwards; }
+.flow-label { animation: flow-fade .35s ease-out both; }
+/* Until the drawing is on screen its playback is held at the start. */
+.fig.waiting :is(.flow-line, .flow-dot, .flow-label) { animation-play-state: paused; }
+@keyframes flow-draw { from { stroke-dashoffset: var(--len); } }
+@keyframes flow-travel { from { opacity: 1; transform: translate(0, 0); } 85% { opacity: 1; } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+@keyframes flow-fade { from { opacity: 0; } }
+
+.problems { align-self: start; margin: 40px 32px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--bad); border-radius: 14px; padding: 16px; overflow: auto; font-size: 15px; }
+.problems li { font-size: 13px; margin-bottom: 4px; }
+
+/* A narrow window has no room for the names of the stages. */
+@media (max-width: 900px) { .stages .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+/* On a phone the sheet is the window. */
+@media (max-width: 640px) {
+  .main { --pad: 16px; --read-w: var(--avail); }
+  .head { width: calc(100% - 32px); padding: 16px 0 18px; grid-template-columns: minmax(0, 1fr); }
+  .head h1 { grid-area: 2 / 1; } .crumb { grid-area: 1 / 1; }
+  .head h1 { font-size: 20px; line-height: 26px; margin-bottom: 14px; }
+  .deck { padding: 0; }
+  .lesson { border-radius: 22px 22px 0 0; min-height: 100%; }
+  .col { padding-top: 24px; }
+  .stephead h2 { font-size: 22px; line-height: 28px; }
+  .body { font-size: 17px; line-height: 1.65; }
+  .qt { font-size: 18px; }
+  .body .exhibit { padding: 14px; border-radius: 18px; }
+  .foot { border-radius: 0; padding: 10px 16px 12px; box-shadow: 0 -.5px 0 var(--bd); }
+  .dots { display: none; }
+  .ctl { grid-template-columns: 1fr 64px; } .ctl label { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .app * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-transparency: reduce) {
+  .bar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .side { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

@@ -1,0 +1,41 @@
+<!-- 적중률을 바꾸면 요청 100건 중 DB로 가는 건수와 평균 응답 시간이 어떻게 변하는지 보여준다. -->
+<div class="sb-legend">
+  <span><i class="sb-mark sb-c1"></i>cache에서 끝남 <b id="hits"></b>건</span>
+  <span><i class="sb-mark sb-c2"></i>DB까지 감 <b id="misses"></b>건</span>
+</div>
+<div id="grid"></div>
+<p class="sb-cap">request 100건으로 환산한 계산값입니다. 실제 측정이 아닙니다.</p>
+<div class="sb-ctl"><label for="ratio">cache hit ratio</label><input type="range" id="ratio" min="0" max="100" value="90"><output id="ratioOut"></output></div>
+<p class="sb-readout" id="calc"></p>
+<div class="sb-goal" id="goal"></div>
+<script>
+  // 가정: 캐시에서 끝나면 1ms, DB까지 가면 101ms.
+  const CACHE_MS = 1, DB_MS = 101;
+  const GOAL_MS = 5;
+
+  const $ = (id) => document.getElementById(id);
+  function draw() {
+    const hits = +$('ratio').value, misses = 100 - hits;
+    const average = (hits * CACHE_MS + misses * DB_MS) / 100;
+    let marks = '';
+    // 빠른 순으로 줄 세워서, 빗나간 요청이 끝에 모이게 그린다.
+    for (let i = 0; i < 100; i++) {
+      const cx = 14 + (i % 20) * 24.8, cy = 14 + Math.floor(i / 20) * 24;
+      marks += i < hits
+        ? `<circle cx="${cx}" cy="${cy}" r="7" fill="var(--c1)"/>`
+        : `<rect x="${cx - 7}" y="${cy - 7}" width="14" height="14" rx="2" fill="var(--c2)"/>`;
+    }
+    $('grid').innerHTML = `<svg viewBox="0 0 500 124" role="img" aria-label="request 100건 중 cache ${hits}건, DB ${misses}건">${marks}</svg>`;
+    $('hits').textContent = hits;
+    $('misses').textContent = misses;
+    $('ratioOut').textContent = hits + '%';
+    $('calc').innerHTML = `평균 = ${(hits / 100).toFixed(2)} × ${CACHE_MS} + ${(misses / 100).toFixed(2)} × ${DB_MS} = <b>${average.toFixed(1)}ms</b>`;
+    const hit = average <= GOAL_MS;
+    $('goal').classList.toggle('sb-hit', hit);
+    $('goal').innerHTML = hit
+      ? `<b>목표 달성.</b> 평균 ${GOAL_MS}ms 이하가 되려면 miss인 request가 100건 중 ${misses}건 이하여야 합니다.`
+      : `<b>해 보기.</b> 평균 response time을 ${GOAL_MS}ms 이하로 만들어 보세요.`;
+  }
+  $('ratio').addEventListener('input', draw);
+  draw();
+</script>
