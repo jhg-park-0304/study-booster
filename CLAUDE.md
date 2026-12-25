@@ -19,25 +19,42 @@
 study-booster/
   app/                              이 저장소. 공개 대상
     .claude/skills/                 /map, /study, /review, /lesson
-    scripts/cards.py                카드 추가, 채점, 복습일 계산
+    scripts/cards.ts                카드 추가, 채점, 복습일 계산 (규칙은 src/review/cards.ts)
+    scripts/eval-answers.ts         튜터의 답 평가를 정답을 아는 답들로 시험 (구독 사용량을 쓴다)
+    scripts/map.ts                  책 지도 검사, map.md 만들기, 진행 상태 변경 (docs/map-spec.md)
     scripts/check-lesson.ts         수업 파일 검사 (규격, 계산, 구성, sandbox, --render로 그리기까지)
     scripts/compare-prototype.ts    예시 수업이 프로토타입과 같게 그려지는지 비교
-    src/lesson/                     수업 규격의 정의(schema.ts)와 수업을 그리는 화면(view/)
+    scripts/service.ts              로컬 서버를 로그인 항목으로 등록, 해제, 상태 확인 (macOS)
+    scripts/make-icons.ts           assets/의 그림에서 앱 아이콘 파일을 만든다
+    src/lesson/                     수업 규격의 정의(schema.ts), 진행 상태의 형식(progress.ts), 수업을 그리는 화면(view/)
+    src/engine/                     튜터 엔진. 설치된 claude 명령을 창 없이 실행한다 (답 평가, 질문 응답, 학습 기록 정리, 복습 카드, 책 목차와 지도 초안, 아는지 확인)
+    src/server/                     로컬 서버. 수업 파일과 튜터(/api)를 화면에 내주고, 진행 상태 저장, 마무리, 수업 생성, 복습 알림(notify.ts)을 한다
+    src/review/                     복습 일정 규칙과 카드 저장, 복습 화면(view/)
+    src/map/                        책 지도 읽기, 검사, 상태 변경, 지도 화면(view/)
+    src/tutor/                      화면과 서버 사이의 약속(protocol.ts), 화면 쪽 호출, 수업 한 번의 진행 상태(session.ts), 튜터 칸
+    src/app/                        수업 밖 화면의 공통 틀(Page.tsx), 주소로 화면 고르기(route.ts), 수업 생성 상태(jobs.ts)
+    src/home/, books/, settings/    홈, 책 추가, 설정과 프로필
+    public/                         앱 설치에 쓰는 manifest, 아이콘, 서버가 꺼졌을 때의 안내 화면
     examples/                       규격을 보여주는 예시 수업
-    docs/                           로드맵, 마일스톤 문서, 수업 규격(lesson-spec.md)
+    docs/                           로드맵, 마일스톤 문서, 수업 규격(lesson-spec.md), 지도 규격(map-spec.md), 학습 방법, 기록과 데이터
     prototype/                      학습 화면 프로토타입
   personal/                         개인 폴더. git으로 관리하지 않는다
     learner/profile.md              학습자 배경과 업무 맥락
-    books/<책>/map.md               개념 지도, 깊이, 세션 계획, 진행 상태
+    books/<책>/map.json             개념 지도, 깊이, 세션 계획, 진행 상태. scripts/map.ts로 검사하고 상태를 바꾼다
+    books/<책>/map.md               map.json에서 만든, 사람이 읽는 지도. 직접 고치지 않는다
     books/<책>/concepts/<slug>.md   개념별 학습 기록 (세션에서 실제로 일어난 일)
     books/<책>/visuals/<slug>.html  개념별 인터랙티브 자료
-    books/<책>/lessons/<slug>/      생성된 수업 (lesson.json과 sandbox/)
-    review/cards.json               복습 카드와 일정. scripts/cards.py로만 수정한다
+    books/<책>/lessons/<slug>/      생성된 수업 (lesson.json과 sandbox/)과 앱이 저장하는 진행 상태(progress.json)
+    examples/<slug>/progress.json   예시 수업의 진행 상태
+    review/cards.json               복습 카드와 일정. scripts/cards.ts로만 수정한다 (앱은 수업을 마무리할 때와 복습할 때 같은 규칙으로 카드를 고친다)
+    settings.json                   앱의 설정 (복습 알림)
+    log/events.jsonl                앱에서 한 일의 기록 (복습, 마친 수업, 표시, 생성). 홈의 숫자가 여기서 나온다
+    feedback/flags.jsonl            학습자가 "이 설명이 이상합니다"로 남긴 표시. 튜터 지침을 고칠 때 먼저 본다
 ```
 
 개인 폴더를 다른 곳에 두려면 환경 변수 `STUDY_HOME`에 그 경로를 지정한다.
 
-복습 날짜는 직접 계산하지 말고 항상 `python3 scripts/cards.py`를 쓴다. 날짜 계산을 스크립트에 맡겨야 일정이 어긋나지 않는다.
+복습 날짜는 직접 계산하지 말고 항상 `node scripts/cards.ts`를 쓴다. 날짜 계산을 스크립트에 맡겨야 일정이 어긋나지 않는다.
 
 ## 튜터 원칙
 
@@ -59,7 +76,7 @@ study-booster/
 
 **평가는 정직하게.** 절반만 맞은 답을 맞았다고 하지 않는다. 채점이 후하면 복습 일정이 틀어지고, 모르는 것을 아는 것으로 착각하게 된다. 칭찬은 구체적으로 무엇이 좋았는지 말할 수 있을 때만 한다.
 
-**학습자의 업무로 끌어온다.** 일반적인 사례보다 학습자의 파이프라인(수집, dedup, idempotency, backfill)에 대입한 예시와 문제가 더 잘 남는다.
+**학습자의 업무로 끌어온다.** 일반적인 사례보다 프로필에 적힌 학습자의 업무에 대입한 예시와 문제가 더 잘 남는다. 프로필에 없는 업무 사실은 지어내지 않는다.
 
 ## 언어
 
