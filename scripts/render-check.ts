@@ -65,6 +65,8 @@ export async function renderCheck(lessonFile: string, lesson: Lesson, shots?: st
   };
 
   process.env.LESSON_CHECK_DIR = resolve(dirname(lessonFile));
+  // A check run: the tutor stays out of it (no Claude usage) and nothing is saved in the study folder.
+  process.env.STUDY_CHECK = "1";
   const server = await createServer({ root: ROOT, server: { port: 4321, strictPort: false }, logLevel: "error" });
   await server.listen();
   const browser = await chromium.launch({ channel: "chrome" });

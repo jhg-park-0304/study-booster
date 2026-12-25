@@ -22,7 +22,7 @@
   --c1: #257de0; --c2: #f47230;
   /* Only the bars and the lesson list are translucent. Content never is. */
   --glass: rgba(255, 255, 255, .72); --sidebg: rgba(242, 242, 247, .8); --seg-on: #ffffff;
-  --side-w: 260px; --bar-h: 52px;
+  --side-w: 260px; --tutor-w: 360px; --bar-h: 52px;
   --ease: cubic-bezier(.32, .72, 0, 1);
   --font: -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
 }
@@ -57,6 +57,8 @@ body { margin: 0; }
   display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100dvh;
 }
 .app.docked { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+.app.tutored { grid-template-columns: minmax(0, 1fr) var(--tutor-w); }
+.app.docked.tutored { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--tutor-w); }
 .app * { box-sizing: border-box; }
 .app p { margin: 0 0 10px; }
 .app button, .app input, .app textarea { font: inherit; color: inherit; }
@@ -72,15 +74,25 @@ body { margin: 0; }
 @keyframes slide-in { from { transform: translateX(-100%); } }
 @keyframes fade-in { from { opacity: 0; } }
 .brand { height: var(--bar-h); display: flex; align-items: center; padding: 0 10px; margin: 0 0 4px !important; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
-.side section + section { margin-top: 20px; }
+.side section + section, .side > .files + section { margin-top: 20px; }
 .side h2 { font-size: 13px; font-weight: 600; color: var(--mutfg); margin: 0 0 4px; padding: 0 10px; line-height: 1.4; }
 .files { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.files button { width: 100%; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; align-items: start; text-align: left;
+.files button { width: 100%; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px; align-items: start; text-align: left;
   background: transparent; border: 0; border-radius: 10px; padding: 11px 10px; min-height: 44px; font-size: 15px; line-height: 1.45; cursor: pointer; transition: background .15s ease-out; }
 .files button:hover { background: var(--mut); }
 .files button[aria-current] { background: var(--mut); color: var(--pritx); font-weight: 600; }
 .files .ch { font-size: 13px; line-height: 22px; font-weight: 400; color: var(--mutfg); font-variant-numeric: tabular-nums; }
-.files .name:first-child { grid-column: 1 / -1; }
+.files .name:first-child { grid-column: 1 / 3; }
+/* How far the learner has got in a lesson: the screen reached, or a mark once it is finished. */
+.files .reach { font-size: 12px; line-height: 22px; font-weight: 400; color: var(--mutfg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.files .reach.done { display: grid; place-items: center; height: 22px; color: var(--ok); }
+/* On the current row the grey of secondary text falls short of 4.5:1 (4.26:1 measured), so it takes the row's colour. */
+.files button[aria-current] :is(.ch, .glyph, .reach:not(.done, .due), small) { color: inherit; }
+/* The places that are not lessons: today, review, a book's map, adding a book, settings. */
+.files .glyph { height: 22px; display: grid; place-items: center start; color: var(--mutfg); }
+.files .place { align-items: center; }
+/* Cards due today: the one count in the list that asks for something. */
+.files .reach.due { min-width: 22px; padding: 0 7px; border-radius: 999px; text-align: center; font-weight: 600; background: var(--pri); color: var(--prifg); }
 .files small { display: block; font-size: 12px; font-weight: 400; color: var(--mutfg); word-break: break-all; }
 
 /* the window's toolbar */
@@ -91,11 +103,52 @@ body { margin: 0; }
   transition: background .15s ease-out, transform .15s ease-out; }
 .tool:hover { background: var(--mut); }
 .tool:active { transform: scale(.97); }
+.tool.named { width: auto; margin-left: auto; padding: 0 12px 0 10px; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; }
+.tool.named[aria-expanded="true"] { background: var(--mut); color: var(--pritx); }
 .where { margin: 0 !important; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.unsaved { margin: 0 !important; min-width: 0; font-size: 13px; font-weight: 600; color: var(--bad); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* What the toolbar has to say: a save that failed, a lesson being written or just written. */
+.notes { margin-left: auto; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.notes + .tool.named { margin-left: 4px; }
+.jobnote { position: relative; min-width: 0; max-width: 52ch; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: var(--mut); color: var(--fg); font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s ease-out; }
+/* On its pill the secondary colour falls just short of 4.5:1 in light (4.45:1 measured), so the note is in the text colour. */
+.jobnote .dots3 { color: var(--mutfg); }
+.jobnote::before { content: ""; position: absolute; inset: -6px 0; }
+.jobnote:hover { background: var(--mut2); }
+.jobnote > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jobnote.ready { color: var(--pritx); } .jobnote.failed { color: var(--bad); }
+.tool:disabled { opacity: .35; cursor: not-allowed; }
+
+/* The tutor pane: beside the lesson when there is room, over it otherwise. It is shut until the learner opens it. */
+.tutor { position: sticky; top: 0; height: 100dvh; min-width: 0; display: flex; flex-direction: column; background: var(--sidebg); border-left: .5px solid var(--bd);
+  -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); }
+.tutor[hidden] { display: none; }
+.app:not(.tutored) .tutor { position: fixed; inset: 0 0 0 auto; z-index: 40; width: min(380px, 92vw); box-shadow: 0 0 48px rgb(0 0 0 / .16); animation: slide-in-end .3s var(--ease); }
+@keyframes slide-in-end { from { transform: translateX(100%); } }
+.tutorhead { flex: none; height: var(--bar-h); display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 18px; }
+.tutorhead h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+.talk { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 18px; display: flex; flex-direction: column; gap: 22px; font-size: 16px; line-height: 1.65; }
+.talkempty { margin: auto 0 !important; color: var(--mutfg); font-size: 15px; line-height: 1.6; text-wrap: pretty; }
+.talkfail { margin: 0 !important; font-size: 15px; color: var(--bad); }
+.ask { display: grid; gap: 10px; }
+.ask:last-child { animation: arrive .3s var(--ease) both; }
+/* What the learner asked is set apart on its own surface; what the tutor said is plain text to read. */
+.tutor .mine { justify-self: end; max-width: 92%; background: var(--mut); border-radius: 16px 16px 4px 16px; padding: 8px 14px; }
+.tutor .reading { padding-left: 0; }
+.said p { margin: 0 0 10px; } .said p:last-child { margin-bottom: 0; }
+.askbox { flex: none; padding: 10px 14px 14px; border-top: .5px solid var(--bd); }
+.askat { margin: 0 4px 8px !important; font-size: 13px; line-height: 1.4; color: var(--mutfg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.askat span { font-weight: 600; }
+.askrow { display: flex; align-items: flex-end; gap: 8px; }
+.askrow textarea { flex: 1; min-width: 0; min-height: 44px; border: 0; background: var(--sheet); box-shadow: inset 0 0 0 .5px var(--bd); border-radius: 14px; padding: 9px 14px; resize: none; font-size: 16px; line-height: 1.6; }
+.sendbtn { flex: none; width: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
 
 /* The lesson: what is being studied and how far along, then the current screen as one sheet in the middle of the window. */
 .app { --avail: 100vw; }
 .app.docked { --avail: calc(100vw - var(--side-w)); }
+.app.tutored { --avail: calc(100vw - var(--tutor-w)); }
+.app.docked.tutored { --avail: calc(100vw - var(--side-w) - var(--tutor-w)); }
 /* --read-w is the reading column and stays the same on every screen, so nothing rewraps when the sheet opens for the stage.
    --stage-w is how wide the stage is once open; a window without room has none and keeps figures in the column. */
 .main { --pad: 40px; --read-w: min(760px, var(--avail) - 32px); --stage-w: 0px;
@@ -158,17 +211,40 @@ body { margin: 0; }
 .stage:not(.settled) :is(.flow-line, .flow-dot, .flow-label) { animation-play-state: paused; }
 
 /* The way on runs along the bottom of the sheet, and stays at the bottom of the window when the sheet is taller than it. */
-.foot { grid-area: 2 / 1 / 3 / -1; position: sticky; bottom: 0; z-index: 10; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 16px 18px 18px var(--pad);
+.foot { grid-area: 2 / 1 / 3 / -1; position: sticky; bottom: 0; z-index: 10; min-width: 0; container: foot / inline-size; display: flex; align-items: center; gap: 10px; padding: 16px 18px 18px var(--pad);
   background: var(--sheet); border-radius: 0 0 32px 32px; }
 .foot .pos { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 14px; font-size: 13px; line-height: 1.4; color: var(--mutfg); }
-.dots { flex: none; display: flex; gap: 6px; }
-.dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--mut2); transition: width .3s var(--ease), background .3s ease-out; }
+/* The note beside the count always keeps room for two short lines. The dots give way first: they squeeze in a long
+   lesson, and a sheet too narrow for them (the more screens, the sooner) shows the count alone. (Measured: with 19 screens in a 488px sheet the note
+   was left no width at all, ran one character to a line and covered the answers.) */
+.dots { flex: 0 1 auto; min-width: 0; overflow: hidden; display: flex; gap: 5px; }
+.dots i { flex: 0 1 6px; min-width: 3px; height: 6px; border-radius: 3px; background: var(--mut2); transition: flex-basis .3s var(--ease), background .3s ease-out; }
 .dots .past { background: color-mix(in srgb, var(--pri) 55%, transparent); }
-.dots .on { width: 20px; background: var(--fg); }
+.dots .on { flex: 0 0 20px; background: var(--fg); }
 .foot .count { flex: none; font-variant-numeric: tabular-nums; }
-.foot .why { flex: 1; min-width: 0; text-align: right; text-wrap: balance; }
+.foot .why { flex: 1 0 9.5em; min-width: 0; text-align: right; text-wrap: balance; }
+@container foot (max-width: 620px) { .dots:has(i:nth-child(9)) { display: none; } }
+@container foot (max-width: 460px) { .dots { display: none; } }
 .foot .btn { min-height: 48px; border-radius: 15px; padding: 0 22px; font-size: 17px; }
 .foot .next { min-width: 112px; }
+
+/* The sheet a finished lesson ends on. The count of first tries is the one large thing on it. */
+.result .score { margin: 6px 0 4px; font-size: 15px; line-height: 1.5; color: var(--mutfg); }
+.result .score b { display: block; font-size: 64px; line-height: 1.05; font-weight: 700; letter-spacing: -.03em; color: var(--fg); font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.result .score b span { font-size: 28px; font-weight: 600; letter-spacing: -.01em; color: var(--mutfg); }
+.kept { margin: 0; display: grid; }
+.kept > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: .5px solid var(--bd); }
+.kept > div:last-child { border-bottom: .5px solid var(--bd); }
+.kept dt { font-size: 15px; line-height: 27px; font-weight: 600; color: var(--mutfg); }
+.kept dd { margin: 0; font-size: 16px; line-height: 27px; text-wrap: pretty; }
+.kept code { display: block; width: fit-content; max-width: 100%; margin-top: 6px; font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.again h3 { margin: 10px 0 2px; font-size: 20px; line-height: 1.3; font-weight: 700; letter-spacing: -.01em; }
+.again ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.again button { width: 100%; display: grid; gap: 2px; text-align: left; background: var(--mut); border: 0; border-radius: 14px; padding: 12px 16px; min-height: 44px; cursor: pointer; transition: background .15s ease-out, transform .15s ease-out; }
+.again button:hover { background: var(--mut2); }
+.again button:active { transform: scale(.99); }
+.again .at { font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--mutfg); }
+.again .what { font-size: 16px; line-height: 1.55; text-wrap: pretty; }
 
 /* text */
 .scenario { border-left: 3px solid var(--mut2); padding: 2px 0 2px 16px; }
@@ -229,6 +305,26 @@ body { margin: 0; }
 .mark.ok { color: var(--ok); } .mark.no { color: var(--bad); }
 .answerbox { display: block; width: 100%; min-height: 112px; border: 0; background: var(--cell); box-shadow: inset 0 0 0 .5px var(--bd); border-radius: 14px; padding: 12px 14px; resize: vertical; line-height: 1.6; }
 
+/* A written question with a tutor: each try stays above the box as it was sent, with the tutor's words under it. */
+.thread { display: grid; gap: 20px; margin: 0 0 16px; }
+.turn { display: grid; gap: 12px; }
+.turn:last-child { animation: arrive .3s var(--ease) both; }
+.mine { margin: 0; background: var(--cell); border-radius: 14px; padding: 10px 14px 12px; font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
+.mine .lbl, .marks .lbl { display: block; font-size: 13px; font-weight: 600; color: var(--mutfg); }
+.reading { margin: 0; padding-left: 17px; font-size: 15px; color: var(--mutfg); display: flex; align-items: center; gap: 8px; }
+.dots3 { display: inline-flex; gap: 4px; }
+.dots3 i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: reading 1.2s ease-in-out infinite; }
+.dots3 i:nth-child(2) { animation-delay: .15s; } .dots3 i:nth-child(3) { animation-delay: .3s; }
+@keyframes reading { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+.answerbox:read-only { opacity: .6; }
+/* After the last try: which points of a full answer were there. Each mark is a word and a sign, never colour alone. */
+.marks .lbl { margin: 0 0 6px; }
+.marks :is(ul, ol) { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.marks li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; line-height: 1.6; padding-left: 17px; }
+.marks li svg { flex: none; margin-top: 5px; color: var(--mutfg); }
+.marks li.yes svg { color: var(--ok); } .marks li.no svg { color: var(--bad); }
+.marks .met { font-size: 13px; font-weight: 600; color: var(--mutfg); margin-right: 8px; }
+
 /* figures: the drawing, its controls and its notes are one unit. In the reading column it is a well of its own; on the stage, the stage is the well. */
 .exhibit { font-size: 16px; line-height: 1.6; }
 .body .exhibit { background: var(--well); border-radius: 22px; padding: 20px; }
@@ -245,7 +341,7 @@ body { margin: 0; }
 /* The control looks 32 high and is 44 high to the pointer. */
 .seg button::before { content: ""; position: absolute; inset: -6px 0; }
 .seg button:hover { background: var(--mut); }
-.seg button[aria-pressed="true"] { background: var(--seg-on); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 3px 8px rgb(0 0 0 / .06); }
+.seg button:is([aria-pressed="true"], [aria-checked="true"]) { background: var(--seg-on); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 3px 8px rgb(0 0 0 / .06); }
 .fig { margin: 0; position: relative; }
 .fig svg { display: block; width: 100%; height: auto; }
 .fig svg + svg { margin-top: 12px; }
@@ -277,6 +373,135 @@ body { margin: 0; }
 @keyframes flow-travel { from { opacity: 1; transform: translate(0, 0); } 85% { opacity: 1; } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
 @keyframes flow-fade { from { opacity: 0; } }
 
+/* ---- Screens outside a lesson. They share the lesson's frame: a heading, then one sheet. ---- */
+.page .head h1 { margin-bottom: 0; }
+.page .lesson.fit { min-height: 0; }
+.page .col { padding-bottom: 40px; }
+.page .step:has(> .foot) > .col { padding-bottom: 28px; }
+.app ::placeholder { color: var(--mutfg); opacity: 1; }
+.link { position: relative; background: none; border: 0; padding: 0; color: var(--pritx); font-size: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.link::before { content: ""; position: absolute; inset: -12px -6px; }
+.notice { margin: 0 0 24px !important; padding: 14px 16px; border-radius: 14px; background: var(--mut); font-size: 15px; line-height: 1.55; }
+.notice p { margin: 4px 0 0; color: var(--mutfg); }
+.reading.waiting { margin: 0 !important; padding-left: 0; flex: 1 1 16em; min-width: 0; }
+.btn.small { position: relative; min-height: 32px; min-width: 0; padding: 0 12px; border-radius: 10px; font-size: 13px; white-space: nowrap; }
+.btn.small::before { content: ""; position: absolute; inset: -6px 0; }
+
+/* today */
+.hsec { padding: 24px 0; border-top: .5px solid var(--bd); }
+.hsec:first-of-type { border-top: 0; padding-top: 0; }
+.hsec:last-child { padding-bottom: 0; }
+.hlabel { margin: 0 0 10px !important; font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--mutfg); }
+.hrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 24px; align-items: center; }
+.hbig { margin: 0 !important; font-size: 20px; line-height: 1.1; font-weight: 600; }
+.hbig b { margin-right: 4px; font-size: 56px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.hnote { margin: 6px 0 0 !important; font-size: 15px; line-height: 1.55; color: var(--mutfg); text-wrap: pretty; }
+.hquiet { margin: 0 !important; font-size: 16px; line-height: 1.6; color: var(--mutfg); text-wrap: pretty; }
+.hlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.htitle { margin: 0 !important; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 20px; line-height: 1.35; font-weight: 600; letter-spacing: -.01em; }
+.htitle .depth { font-weight: 500; letter-spacing: 0; }
+.hmeta { margin: 2px 0 0 !important; font-size: 13px; line-height: 1.5; color: var(--mutfg); }
+.hbar { display: block; max-width: 280px; height: 4px; margin-top: 10px; border-radius: 2px; background: var(--mut2); overflow: hidden; }
+.hbar span { display: block; height: 100%; background: var(--pri); transform-origin: left; }
+.hweek { margin: 24px 0 0 !important; padding-top: 16px; border-top: .5px solid var(--bd); font-size: 13px; line-height: 1.5; color: var(--mutfg); }
+/* A lesson being asked for or written, beside the concept it is for. */
+.making { max-width: 280px; display: grid; gap: 8px; justify-items: end; text-align: right; font-size: 13px; line-height: 1.5; color: var(--mutfg); }
+.making p { margin: 0 !important; display: flex; align-items: center; gap: 8px; }
+.making.compact { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+
+/* forms: the first run, adding a book, settings */
+.form { display: grid; gap: 16px; }
+.form > p { margin: 0; }
+.formtitle, .quiettitle { margin: 0; font-size: 24px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+.formtitle:focus { outline: none; }
+.quiettitle { margin-bottom: 8px; }
+.ff { display: grid; gap: 6px; justify-items: start; }
+.flabel { font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--mutfg); }
+.flabel .opt { margin-left: 4px; font-weight: 400; }
+.ff :is(input, textarea) { display: block; width: 100%; min-height: 44px; border: 0; background: var(--cell); box-shadow: inset 0 0 0 .5px var(--bd); border-radius: 12px; padding: 10px 14px; font-size: 16px; line-height: 1.6; }
+.ff textarea { resize: vertical; }
+.ff textarea.toc { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; line-height: 1.8; white-space: pre; overflow-x: auto; }
+.ff :is(input, textarea):read-only { opacity: .6; }
+.formfail { margin: 0 !important; font-size: 15px; line-height: 1.5; color: var(--bad); }
+.setup { margin-bottom: 28px; padding: 22px; border-radius: 22px; background: var(--well); }
+.setup :is(input, textarea) { background: var(--sheet); }
+
+/* review */
+.stephead h2.cardq { font-size: 24px; line-height: 34px; letter-spacing: -.01em; text-wrap: pretty; }
+.stephead .small { margin: 8px 0 0; }
+.moved { margin: 0 !important; font-size: 15px; line-height: 1.55; color: var(--mutfg); text-wrap: pretty; }
+.lapsed { display: grid; gap: 10px; justify-items: start; padding: 14px 16px; border-radius: 14px; background: var(--mut); font-size: 15px; line-height: 1.55; }
+.lapsed p, .selfgrade p { margin: 0; }
+.selfgrade { display: grid; gap: 8px; }
+.again button:disabled { cursor: default; }
+.again button:disabled:hover { background: var(--mut); }
+
+/* a book's map */
+.maptop { display: grid; gap: 10px; justify-items: start; }
+.maptop p { margin: 0; }
+.mapcol > .small, .mapcol > .formfail { margin: 12px 0 0 !important; }
+.mpart > h2 { margin: 32px 0 -8px; font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--mutfg); }
+.mch { margin-top: 28px; }
+.mch h3 { margin: 0 0 2px; font-size: 20px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; }
+.mch h3 span { margin-right: 4px; font-weight: 600; color: var(--mutfg); font-variant-numeric: tabular-nums; }
+.clist { list-style: none; margin: 0; padding: 0; }
+.crow { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-top: .5px solid var(--bd); }
+.crow:first-child { border-top: 0; }
+.cmark { width: 22px; height: 26px; display: grid; place-items: center; color: var(--mutfg); }
+.cmark i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--bd); }
+.cmark.doing i { box-shadow: inset 0 0 0 1.5px var(--pri); background: linear-gradient(90deg, var(--pri) 50%, transparent 50%); }
+.cmark.done { color: var(--ok); }
+.cmark.none i { width: 8px; height: 1.5px; border-radius: 1px; box-shadow: none; background: var(--bd); }
+.ctitle { margin: 0 !important; font-size: 17px; line-height: 26px; font-weight: 600; }
+.cch { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--mutfg); }
+.cwhy { margin: 2px 0 0 !important; font-size: 15px; line-height: 1.5; color: var(--mutfg); text-wrap: pretty; }
+.cmeta { margin: 4px 0 0 !important; font-size: 13px; line-height: 1.5; color: var(--mutfg); }
+.crow.off .ctitle { font-weight: 400; color: var(--mutfg); }
+.cdo { max-width: 280px; min-height: 32px; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.cmeta .link { color: var(--mutfg); }
+.known { grid-column: 2 / -1; display: grid; gap: 16px; margin-top: 8px; padding-top: 16px; border-top: .5px solid var(--bd); }
+.known p { margin: 0; }
+.known .kq { display: grid; gap: 8px; }
+.known .kq label { font-size: 16px; line-height: 1.55; font-weight: 600; text-wrap: pretty; }
+.known .answerbox { min-height: 72px; font-size: 16px; }
+.known .ksum { font-size: 16px; line-height: 1.55; font-weight: 600; }
+.depthsel { position: relative; appearance: none; -webkit-appearance: none; height: 32px; padding: 0 28px 0 12px; border: 0; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; color: inherit; cursor: pointer;
+  background: var(--mut) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5l3-3 3 3M2 9l3 3 3-3'/%3E%3C/svg%3E") no-repeat right 9px center; }
+.depthsel { min-width: 88px; }
+.btn.ghost:disabled { background: transparent; }
+.depthsel:disabled { opacity: .6; cursor: not-allowed; }
+.movers { display: inline-flex; }
+.movers .tool { width: 32px; height: 32px; border-radius: 8px; }
+.mnotes { margin-top: 32px; padding-top: 16px; border-top: .5px solid var(--bd); font-size: 13px; line-height: 1.55; color: var(--mutfg); }
+.mnotes p { margin: 0 0 4px; }
+.mapcol > .acts { margin-top: 24px; }
+
+/* settings */
+.sset { display: grid; gap: 10px; padding: 28px 0; border-top: .5px solid var(--bd); }
+.sset:first-child { border-top: 0; padding-top: 0; }
+.sset:last-child { padding-bottom: 0; }
+.sset h2 { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; }
+.sset p { margin: 0; }
+.sset .setup { margin: 6px 0 0; }
+.sset .acts { margin-top: 4px; }
+.answerbox.profile { min-height: 300px; font-size: 15px; line-height: 1.65; }
+.srow { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: .5px solid var(--bd); font-size: 16px; }
+.srow:first-child { border-top: 0; }
+.switch { flex: none; position: relative; appearance: none; -webkit-appearance: none; width: 51px; height: 31px; margin: 0; border-radius: 999px; background: var(--mut2); cursor: pointer; transition: background .2s ease-out; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .22); transition: transform .2s var(--ease); }
+.switch:checked { background: var(--ok); }
+.switch:checked::after { transform: translateX(20px); }
+.switch:disabled { opacity: .5; cursor: not-allowed; }
+.settings .kept > div { grid-template-columns: 112px minmax(0, 1fr); }
+
+/* in a lesson: a note that a screen is off, and the question asked on coming back */
+.flag { margin: 28px 0 0 !important; font-size: 13px; line-height: 1.5; }
+.flag .link { color: var(--mutfg); }
+.flag.open { display: grid; gap: 8px; }
+.flag .answerbox { min-height: 72px; font-size: 15px; }
+.recall .seen { display: grid; gap: 6px; }
+.recall .seen .met { flex: none; min-width: 3em; margin-right: 0; line-height: 26px; font-variant-numeric: tabular-nums; }
+
 .problems { align-self: start; margin: 40px 32px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--bad); border-radius: 14px; padding: 16px; overflow: auto; font-size: 15px; }
 .problems li { font-size: 13px; margin-bottom: 4px; }
 
@@ -298,9 +523,18 @@ body { margin: 0; }
   .foot { border-radius: 0; padding: 10px 16px 12px; box-shadow: 0 -.5px 0 var(--bd); }
   .dots { display: none; }
   .ctl { grid-template-columns: 1fr 64px; } .ctl label { grid-column: 1 / -1; }
+  .page .head h1 { margin-bottom: 0; }
+  .hrow { grid-template-columns: minmax(0, 1fr); }
+  .hrow > .btn { justify-self: start; }
+  .hbig b { font-size: 44px; }
+  .stephead h2.cardq { font-size: 20px; line-height: 29px; }
+  .making { max-width: none; justify-items: start; text-align: left; }
+  .crow { grid-template-columns: 22px minmax(0, 1fr); }
+  .cdo { grid-column: 2; max-width: none; justify-content: flex-start; }
+  .jobnote { max-width: 40vw; }
 }
 @media (prefers-reduced-motion: reduce) { .app * { transition: none !important; animation: none !important; } }
 @media (prefers-reduced-transparency: reduce) {
   .bar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .side { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .side, .tutor { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

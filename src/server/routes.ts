@@ -1,0 +1,221 @@
+/**
+ * The answers behind the home, review and map screens, lesson generation, the learner's profile and settings,
+ * and adding a book (src/tutor/protocol.ts). The lesson screen's own answers are in api.ts.
+ */
+import { appendFileSync, mkdirSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { join } from "node:path";
+import type { z } from "zod";
+import { gradeKnown, knownQuestions, type KnownQuestion } from "../engine/known.ts";
+import { draftMap, outlineBook } from "../engine/outline.ts";
+import { moveConcept, orderOf, setDepth } from "../map/edit.ts";
+import { conceptsOf, STUDIED, type BookMap } from "../map/schema.ts";
+import { loadMap, MapError, saveMap, validateMap } from "../map/store.ts";
+import { dueCards, loadCards, storeFile, today } from "../review/cards.ts";
+import {
+  bookRequest, cardAnswerRequest, cardRequest, cardSelfRequest, depthRequest, draftRequest, flagRequest, generateRequest, jobRequest, knownAnswerRequest, knownRequest, moveRequest,
+  openedRequest, outlineRequest, profileRequest, type Failure, type KnownOutcome, type Reached,
+} from "../tutor/protocol.ts";
+import { assembleMap, bookExists, createBook, slugFor } from "./books.ts";
+import { homeOf } from "./home.ts";
+import { createJobs } from "./jobs.ts";
+import { lessonIndex, readLesson, type Places } from "./lessons.ts";
+import { logEvent } from "./log.ts";
+import { readProfile, readSettings, settingsShape, writeProfile, writeSettings } from "./profile.ts";
+import { readProgress } from "./progress.ts";
+import { createReview, dueToday } from "./review.ts";
+
+type Kind = Failure["error"]["kind"];
+export type Context = {
+  places: Places;
+  engineOn: boolean;
+  saving: boolean;
+  isInstalled: () => Promise<boolean>;
+  learner: () => string | undefined;
+  send: (res: ServerResponse, status: number, body: unknown) => void;
+  fail: (res: ServerResponse, kind: Kind, message: string) => void;
+  refuse: (kind: Kind, message: string) => Error;
+  act: <S extends z.ZodType>(req: IncomingMessage, res: ServerResponse, needs: "engine" | "saving" | "none", shape: S, run: (input: z.output<S>, signal: AbortSignal) => Promise<unknown>) => Promise<void>;
+};
+
+export function createRoutes(ctx: Context) {
+  const { places, engineOn, saving, send, fail, refuse, act } = ctx;
+  const review = createReview(places);
+  const jobs = createJobs(places);
+  const tutor = async () => engineOn && (await ctx.isInstalled());
+  const hasLesson = (() => { let at = 0, paths = new Set<string>(); return (book: string, concept: string) => { if (Date.now() - at > 2000) { paths = new Set(lessonIndex(places).map((e) => e.path)); at = Date.now(); } return paths.has(`books/${book}/${concept}`); }; })();
+  /** Runs a step on a map; a map that would break its rules becomes a refusal the screen can show. */
+  const onMap = <T>(run: () => T): T => { try { return run(); } catch (e) { if (e instanceof MapError) throw refuse("bad-request", [e.message, ...e.issues.filter((i) => i.level !== "warning").map((i) => `${i.path}: ${i.message}`)].join("; ")); throw e; } };
+
+  /** When each lesson was last opened, so that one sitting is logged once. */
+  const opened = new Map<string, number>();
+  const OPENED_APART_MS = 30 * 60_000;
+  /** The questions of a check that is open, kept here so that the points they are marked by never reach the screen. */
+  const checks = new Map<string, { at: number; about: { book: string; chapter: string; title: string; why: string }; questions: KnownQuestion[] }>();
+  const CHECK_KEPT_MS = 60 * 60_000;
+  /** A concept that is in the plan and not yet started: the only kind a check is for. */
+  const unstarted = (book: string, slug: string) => {
+    const map = onMap(() => loadMap(places.studyHome, book).map);
+    for (const part of map.parts) for (const chapter of part.chapters) for (const concept of chapter.concepts) {
+      if (concept.slug !== slug) continue;
+      if (!STUDIED.includes(concept.depth) || (concept.status && concept.status.state !== "todo")) break;
+      return { book: map.book.title, chapter: `${chapter.number}. ${chapter.title}`, title: concept.title, why: concept.why };
+    }
+    throw refuse("not-found", "no such concept waiting to be studied in this book");
+  };
+
+  function mapView(book: string) {
+    const { map, warnings } = loadMap(places.studyHome, book);
+    const cards = loadCards(storeFile(places.studyHome)).filter((c) => c.book === book);
+    const due = new Set(dueCards(cards, today()).map((c) => c.id));
+    const running = jobs.running();
+    const concepts: Record<string, { lesson: string | null; reached?: Reached; cards: number; due: number; generating: boolean }> = {};
+    for (const { concept } of conceptsOf(map)) {
+      const path = `books/${book}/${concept.slug}`;
+      const lesson = hasLesson(book, concept.slug) ? readLesson(places, path) : null;
+      const saved = lesson && saving ? readProgress(places, path) : null;
+      const mine = cards.filter((c) => c.concept === concept.slug);
+      concepts[concept.slug] = {
+        lesson: lesson ? path : null,
+        ...(lesson && saved ? { reached: { at: lesson.steps.findIndex((s) => s.id === saved.step) + 1, of: lesson.steps.length, finished: saved.finish !== undefined } } : {}),
+        cards: mine.length, due: mine.filter((c) => due.has(c.id)).length,
+        generating: running?.book === book && running.concept === concept.slug,
+      };
+    }
+    return { map, order: orderOf(map), concepts, warnings: warnings.map((w) => `${w.path}: ${w.message}`) };
+  }
+
+  /** Answers the request if it is one of these. Resolves to false when it is not. */
+  return async function handle(path: string, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+    const query = new URL(req.url ?? "", "http://localhost").searchParams;
+    const get = req.method === "GET";
+
+    if (path === "/api/home" && get) { send(res, 200, { ...homeOf(places, saving), jobs: jobs.list().slice(0, 5) }); return true; }
+    if (path === "/api/review" && get) { send(res, 200, dueToday(places, hasLesson)); return true; }
+    if (path === "/api/jobs" && get) { send(res, 200, jobs.list()); return true; }
+    if (path === "/api/profile" && get) { send(res, 200, { text: readProfile(places) }); return true; }
+    if (path === "/api/settings" && get) { send(res, 200, readSettings(places)); return true; }
+    if (path === "/api/map" && get) {
+      const book = query.get("book") ?? "";
+      if (!/^[a-z][a-z0-9-]*$/.test(book)) { fail(res, "not-found", "no such book"); return true; }
+      try { send(res, 200, mapView(book)); }
+      catch (e) { if (!(e instanceof MapError)) throw e; fail(res, "not-found", e.message); }
+      return true;
+    }
+
+    switch (path) {
+      case "/api/review/question":
+        await act(req, res, "none", cardRequest, async ({ id }, signal) => (await review.question(id, await tutor(), signal)) ?? Promise.reject(refuse("not-found", "no such card")));
+        return true;
+      case "/api/review/answer":
+        await act(req, res, "engine", cardAnswerRequest, async ({ id, answer, earlier }, signal) => (await review.answer(id, answer, earlier, saving, signal)) ?? Promise.reject(refuse("not-found", "no such card")));
+        return true;
+      case "/api/review/reveal":
+        await act(req, res, "none", cardRequest, async ({ id }) => review.reveal(id) ?? Promise.reject(refuse("not-found", "no such card")));
+        return true;
+      case "/api/review/self":
+        await act(req, res, "saving", cardSelfRequest, async ({ id, grade }) => review.self(id, grade) ?? Promise.reject(refuse("not-found", "no such card")));
+        return true;
+
+      case "/api/map/depth":
+        await act(req, res, "saving", depthRequest, async ({ book, concept, depth }) => onMap(() => {
+          const next = validateMap(setDepth(loadMap(places.studyHome, book).map, concept, depth), book).map;
+          saveMap(places.studyHome, next);
+          return mapView(book);
+        }));
+        return true;
+      case "/api/map/move":
+        await act(req, res, "saving", moveRequest, async ({ book, concept, by }) => onMap(() => {
+          const next = validateMap(moveConcept(loadMap(places.studyHome, book).map, concept, by), book).map;
+          saveMap(places.studyHome, next);
+          return mapView(book);
+        }));
+        return true;
+
+      case "/api/known/ask":
+        await act(req, res, "engine", knownRequest, async ({ book, concept }, signal) => {
+          const about = unstarted(book, concept);
+          const questions = await knownQuestions({ ...about, learner: ctx.learner(), signal });
+          for (const [key, kept] of checks) if (Date.now() - kept.at > CHECK_KEPT_MS) checks.delete(key);
+          checks.set(`${book}/${concept}`, { at: Date.now(), about, questions });
+          return { questions: questions.map((q) => q.question) };
+        });
+        return true;
+      case "/api/known/answer":
+        await act(req, res, "engine", knownAnswerRequest, async ({ book, concept, answers }, signal): Promise<KnownOutcome> => {
+          const kept = checks.get(`${book}/${concept}`);
+          if (!kept || Date.now() - kept.at > CHECK_KEPT_MS || answers.length !== kept.questions.length) throw refuse("not-found", "this check is no longer open");
+          const results = await gradeKnown({ about: kept.about, items: kept.questions.map((q, i) => ({ ...q, answer: answers[i]! })), signal });
+          checks.delete(`${book}/${concept}`);
+          const right = results.filter((r) => r.verdict === "correct").length;
+          if (saving) logEvent(places, { kind: "known-check", book, concept, right, total: results.length, on: today() });
+          return { results, right, total: results.length };
+        });
+        return true;
+
+      case "/api/generate":
+        await act(req, res, "saving", generateRequest, async ({ book, concept, again }) => {
+          if (!(await tutor())) throw refuse("off", "writing a lesson needs Claude Code");
+          const found = onMap(() => conceptsOf(loadMap(places.studyHome, book).map).find((c) => c.concept.slug === concept));
+          if (!found || !STUDIED.includes(found.concept.depth)) throw refuse("not-found", "no such concept to study in this book");
+          if (hasLesson(book, concept) && !again) throw refuse("bad-request", "this concept already has a lesson");
+          if (jobs.running()) throw refuse("busy", "another lesson is being written");
+          return jobs.start(book, concept, found.concept.title, again);
+        });
+        return true;
+      case "/api/jobs/cancel":
+        await act(req, res, "none", jobRequest, async ({ id }) => ({ ok: jobs.cancel(id) }));
+        return true;
+
+      case "/api/profile":
+        await act(req, res, "saving", profileRequest, async ({ text }) => { writeProfile(places, text); return { ok: true }; });
+        return true;
+      case "/api/settings":
+        await act(req, res, "saving", settingsShape, async (settings) => { writeSettings(places, settings); return settings; });
+        return true;
+      case "/api/flag":
+        await act(req, res, "saving", flagRequest, async ({ lesson, step, note }) => {
+          const found = readLesson(places, lesson)?.steps.find((s) => s.id === step);
+          if (!found) throw refuse("not-found", "no such screen");
+          mkdirSync(join(places.studyHome, "feedback"), { recursive: true });
+          appendFileSync(join(places.studyHome, "feedback", "flags.jsonl"), JSON.stringify({ at: new Date().toISOString(), lesson, step, stage: found.stage, title: found.title, note }) + "\n");
+          logEvent(places, { kind: "flag", lesson, step, note, on: today() });
+          return { ok: true };
+        });
+        return true;
+      case "/api/opened":
+        await act(req, res, "saving", openedRequest, async ({ lesson }) => {
+          // A window left open reloads on its own (a restart of the server, a new build): that is not a sitting.
+          const before = opened.get(lesson);
+          opened.set(lesson, Date.now());
+          if (before === undefined || Date.now() - before > OPENED_APART_MS) logEvent(places, { kind: "lesson-opened", lesson, on: today() });
+          return { ok: true };
+        });
+        return true;
+
+      case "/api/books/outline":
+        await act(req, res, "engine", outlineRequest, async ({ title, author }, signal) => {
+          const outline = await outlineBook({ title, author, signal });
+          let slug = slugFor(outline.title || title);
+          for (let n = 2; bookExists(places, slug); n++) slug = `${slugFor(outline.title || title)}-${n}`;
+          return { ...outline, slug };
+        });
+        return true;
+      case "/api/books/draft":
+        await act(req, res, "engine", draftRequest, async ({ title, author, edition, source, parts }, signal) => {
+          const numbers = parts.flatMap((p) => p.chapters.map((c) => c.number));
+          if (numbers.some((n, i) => i > 0 && n <= numbers[i - 1]!)) throw refuse("bad-request", "chapter numbers must ascend");
+          let slug = slugFor(title);
+          for (let n = 2; bookExists(places, slug); n++) slug = `${slugFor(title)}-${n}`;
+          const draft = await draftMap({ title, author, edition, parts, learner: ctx.learner(), signal });
+          const basis = source === "tutor" ? "원문 파일 없이 튜터의 지식으로 작성했다. 목차는 학습자가 가진 책과 대조했다." : "목차는 학습자가 입력했고, 개념과 깊이는 원문 파일 없이 튜터의 지식으로 작성했다.";
+          return { slug, map: onMap(() => assembleMap({ slug, title, author, edition, basis, parts, draft })) satisfies BookMap };
+        });
+        return true;
+      case "/api/books":
+        await act(req, res, "saving", bookRequest, async ({ slug, map }) => ({ slug: onMap(() => createBook(places, map, slug)).book.slug }));
+        return true;
+    }
+    return false;
+  };
+}

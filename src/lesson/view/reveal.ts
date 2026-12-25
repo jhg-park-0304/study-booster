@@ -34,7 +34,8 @@ export function bringIntoView(screen: HTMLElement, foot: HTMLElement, id: string
   const upto = opened.find((el) => el.querySelector(".exhibit")) ?? opened[0] ?? own;
   // It starts with the response. A numeric question marks each field, so its fields come first when there
   // is room for them and the figure together; otherwise the summary below them is where reading starts.
-  const starts = [own.querySelector<HTMLElement>(".fields"), own.querySelector<HTMLElement>(".fbslot"), own].filter((el) => el !== null);
+  // A written question keeps its tries above the box, so there reading starts at the newest try.
+  const starts = [own.querySelector<HTMLElement>(".fields"), own.querySelector<HTMLElement>("[data-latest]") ?? own.querySelector<HTMLElement>(".fbslot"), own].filter((el) => el !== null);
   // The toolbar is pinned to the top of the window and covers what is behind it.
   const bar = document.querySelector<HTMLElement>(".bar");
 

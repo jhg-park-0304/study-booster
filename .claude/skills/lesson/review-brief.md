@@ -13,7 +13,7 @@
 
 - `docs/lesson-spec.md`: 각 항목의 뜻 (앱 폴더 기준)
 - `../personal/learner/profile.md`: 학습자의 배경과 업무
-- `../personal/books/<책>/map.md`의 앞부분: 책의 판
+- `../personal/books/<책>/map.json`의 `book`: 책의 판
 
 같은 개념의 다른 수업 파일이나 `prototype/`은 읽지 않는다.
 

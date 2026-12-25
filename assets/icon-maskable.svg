@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d9bff"/><stop offset="1" stop-color="#0058d6"/></linearGradient>
+  </defs>
+  <!-- The same mark for systems that cut the icon to their own shape: full bleed, drawing inside the middle 80%. -->
+  <rect width="512" height="512" fill="url(#g)"/>
+  <g transform="translate(51.2 51.2) scale(.8)">
+  <rect x="92" y="124" width="184" height="264" rx="38" fill="#ffffff"/>
+  <rect x="122" y="166" width="124" height="22" rx="11" fill="#0064e0"/>
+  <rect x="122" y="208" width="84" height="22" rx="11" fill="#0064e0" opacity=".45"/>
+  <rect x="122" y="296" width="124" height="50" rx="18" fill="#0064e0" opacity=".16"/>
+  <rect x="296" y="124" width="124" height="264" rx="38" fill="#ffffff" opacity=".26"/>
+  <rect x="320" y="300" width="20" height="56" rx="8" fill="#ffffff"/>
+  <rect x="348" y="256" width="20" height="100" rx="8" fill="#ffffff"/>
+  <rect x="376" y="204" width="20" height="152" rx="8" fill="#ffffff"/>
+  </g>
+</svg>

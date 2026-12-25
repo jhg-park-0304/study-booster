@@ -12,8 +12,8 @@ argument-hint: "[책 이름, 비우면 전체]"
 
 ## 진행
 
-1. `python3 scripts/cards.py due`를 실행한다. 인자로 책이 주어지면 `--book <책>`을 붙인다.
-2. 복습할 카드가 없으면 `python3 scripts/cards.py stats`로 다음 복습일을 알려주고 끝낸다.
+1. `node scripts/cards.ts due`를 실행한다. 인자로 책이 주어지면 `--book <책>`을 붙인다.
+2. 복습할 카드가 없으면 `node scripts/cards.ts stats`로 다음 복습일을 알려주고 끝낸다.
 3. 카드가 있으면 몇 장인지 알리고 시작한다. 같은 개념의 카드를 연달아 내지 말고 여러 개념을 섞는다. 앞 카드의 답이 다음 카드의 힌트가 되지 않게 하기 위해서다.
 4. 카드를 한 장씩 낸다. 질문만 보여주고 답을 기다린다.
    - `recall` 카드는 `q`를 그대로 묻는다.
@@ -30,7 +30,7 @@ argument-hint: "[책 이름, 비우면 전체]"
 | 틀렸거나 떠올리지 못했다 | 아래 "틀렸을 때"를 따른다 | `again` |
 
 ```bash
-python3 scripts/cards.py grade <카드 id> good
+node scripts/cards.ts grade <카드 id> good
 ```
 
 채점은 처음 답을 기준으로 한다. 힌트를 받아 결국 맞혔더라도 `good`이 아니다. 후하게 채점하면 복습 간격이 너무 빨리 벌어져 결국 잊게 된다.

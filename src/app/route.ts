@@ -1,0 +1,50 @@
+/** Which screen the window shows, kept in the address so that back, forward and reload work as in any page. */
+import { useCallback, useEffect, useState } from "react";
+
+export type Route =
+  | { view: "home" }
+  | { view: "review" }
+  | { view: "map"; book: string }
+  | { view: "lesson"; path: string }
+  | { view: "new-book" }
+  | { view: "settings" };
+
+export function readRoute(search = location.search): Route {
+  const query = new URLSearchParams(search);
+  const lesson = query.get("lesson");
+  if (lesson) return { view: "lesson", path: lesson };
+  const view = query.get("view");
+  const book = query.get("book");
+  if (view === "review" || view === "new-book" || view === "settings") return { view };
+  if (view === "map" && book) return { view: "map", book };
+  return { view: "home" };
+}
+
+export function hrefOf(route: Route): string {
+  const query = new URLSearchParams();
+  if (route.view === "lesson") query.set("lesson", route.path);
+  else if (route.view !== "home") query.set("view", route.view);
+  if (route.view === "map") query.set("book", route.book);
+  // `reveal=all` belongs to the render check and stays with the lesson it was given for.
+  const reveal = new URLSearchParams(location.search).get("reveal");
+  if (reveal && route.view === "lesson") query.set("reveal", reveal);
+  const text = query.toString();
+  return text ? `?${text}` : location.pathname;
+}
+
+export const sameRoute = (a: Route, b: Route) => hrefOf(a) === hrefOf(b);
+
+export function useRoute(): [Route, (to: Route) => void] {
+  const [route, setRoute] = useState<Route>(() => readRoute());
+  useEffect(() => {
+    const onPop = () => setRoute(readRoute());
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
+  }, []);
+  const go = useCallback((to: Route) => {
+    if (hrefOf(to) !== location.search && !(hrefOf(to) === location.pathname && !location.search)) history.pushState(null, "", hrefOf(to));
+    setRoute(to);
+    scrollTo(0, 0);
+  }, []);
+  return [route, go];
+}

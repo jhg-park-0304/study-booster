@@ -1,4 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { Tutor } from "../../tutor/protocol.ts";
+import type { Answer } from "../progress.ts";
 
 /** Wording the screen supplies. Lessons never contain these. */
 export const S = {
@@ -17,8 +19,20 @@ export const S = {
   uncertain: "불확실",
   locked: "답을 확인하면 움직일 수 있습니다.",
   answerChoices: "답 선택",
-  noLiveTutor: "실시간 평가는 아직 연결되지 않았습니다. 아래 기준으로 스스로 확인해 보세요.",
+  noLiveTutor: "지금은 튜터가 답을 읽을 수 없습니다. 아래 기준으로 스스로 확인해 보세요.",
   modelAnswer: "모범 답",
+  myAnswer: "내 답",
+  tutorReading: "튜터가 답을 읽고 있습니다",
+  tutorFailed: "답은 그대로 남아 있습니다. 다시 보내거나, 기준을 보고 스스로 확인할 수 있습니다.",
+  retry: "다시 보내기",
+  selfCheck: "스스로 확인",
+  selfCheckIntro: "아래 기준으로 스스로 확인해 보세요.",
+  continueAnswer: "이어서 답해 보세요",
+  partial: "일부만 맞습니다",
+  notRight: "아직 아닙니다",
+  rubric: "채점 기준",
+  marks: { yes: "있음", partly: "일부", no: "빠짐" },
+  submitKey: "⌘↩",
   replay: "다시 재생",
   xAxis: "가로",
   yAxis: "세로",
@@ -27,6 +41,68 @@ export const S = {
   next: "다음",
   answerFirst: "질문에 답하면 다음으로 넘어갈 수 있습니다.",
   lastScreen: "마지막 화면입니다.",
+  finish: "마무리",
+  finishing: "마무리하는 중",
+  finishNote: "마무리하면 학습 기록과 복습 카드를 남깁니다.",
+  finishingNote: "튜터가 학습 기록을 정리하고 있습니다. 십여 초 걸립니다.",
+  finishFailed: "마무리하지 못했습니다. 다시 눌러 주세요.",
+  finishUnreachable: "앱의 서버에 닿지 않아 마무리하지 못했습니다.",
+  seeResult: "결과 보기",
+  segmentEnd: "여기까지가 한 구간입니다. 멈춰도 다음에 이 자리에서 이어집니다.",
+  flag: {
+    open: "이 설명이 이상합니다",
+    ask: "어디가 이상한지 적어 주세요. 적지 않고 표시만 남겨도 됩니다.",
+    placeholder: "예: 이 수치가 책과 다릅니다 / 설명이 앞 화면과 맞지 않습니다",
+    send: "남기기",
+    cancel: "취소",
+    sent: "남겼습니다. 이 수업을 고치고 튜터 지침을 다듬을 때 봅니다.",
+    failed: "남기지 못했습니다. 앱의 서버가 켜져 있는지 확인해 주세요.",
+  },
+  recall: {
+    eyebrow: "이어서 하기",
+    title: "지난번에 어디까지 했나요?",
+    ask: "보기 전에 한두 문장으로 떠올려 적어 보세요. 다시 떠올리는 것 자체가 복습입니다.",
+    placeholder: "기억나는 대로. 정확하지 않아도 됩니다",
+    check: "확인",
+    skip: "건너뛰기",
+    mine: "내가 떠올린 것",
+    seen: "지난번에 본 화면",
+    stopped: "멈춘 곳",
+    compare: "떠올린 것과 비교해 보세요. 빠진 것이 있으면 이전 화면으로 돌아가 볼 수 있습니다.",
+    go: "이어서 하기",
+    away: (days: number) => (days >= 1 ? `${days}일 전에 멈췄습니다.` : "몇 시간 전에 멈췄습니다."),
+  },
+  leave: "오늘로",
+  result: {
+    eyebrow: "마무리",
+    title: "수업을 마쳤습니다",
+    firstTry: "정답이 있는 질문을 첫 시도에 맞힌 수입니다.",
+    nothingGraded: "이 수업에서 채점한 질문은 없습니다.",
+    cards: "복습 카드",
+    cardsMade: (n: number, due: string | null) => `${n}장을 만들었습니다.${due ? ` 첫 복습은 ${due}입니다.` : ""}`,
+    cardsNone: "새로 만든 카드가 없습니다. 이 개념의 카드가 이미 있습니다.",
+    record: "학습 기록",
+    recordTutor: "튜터가 이번 수업을 정리해 적었습니다.",
+    recordPlain: "질문별 결과만 적었습니다. 튜터의 정리는 받지 못했습니다.",
+    map: "개념 지도",
+    maps: {
+      done: "이 개념을 마친 것으로 표시했습니다.",
+      "already-done": "이미 마친 것으로 표시되어 있습니다.",
+      "not-in-map": "지도에 없는 개념이라 표시하지 않았습니다.",
+      none: "",
+    },
+    exampleLesson: "예시 수업이라 학습 기록과 복습 카드는 남기지 않습니다.",
+    partialLesson: "일부 단계만 담은 수업이라 학습 기록과 복습 카드는 남기지 않습니다.",
+    again: "다시 볼 질문",
+    againWhy: "첫 시도에 맞히지 못한 질문입니다. 누르면 그 화면으로 갑니다.",
+    back: "수업 다시 보기",
+    restart: "처음부터 다시",
+    restartAsk: "답한 내용을 지우고 첫 화면부터 시작합니다. 학습 기록과 복습 카드는 그대로 남습니다.",
+    restartAskPlain: "답한 내용을 지우고 첫 화면부터 시작합니다.",
+    restartYes: "다시 시작",
+    restartFailed: "다시 시작하지 못했습니다. 앱의 서버가 켜져 있는지 확인해 주세요.",
+    cancel: "취소",
+  },
   fillAll: "빈 칸을 채우고 다시 확인하세요. 모르면 ‘모르겠음’을 누르면 됩니다.",
   deep: "깊게",
   skim: "가볍게",
@@ -109,10 +185,21 @@ export function Segmented<T extends string>(props: { label?: string; options: { 
  * `show` says a question just put something new on the screen (a hint, a note about empty fields) without
  * being answered, so the screen can bring it into view. `answer` does the same and records the answer.
  */
-export const StepContext = createContext<{ answered: ReadonlySet<string>; answer: (id: string) => void; show: (id: string) => void; revealAll: boolean }>({
+export const StepContext = createContext<{
+  answered: ReadonlySet<string>; answer: (id: string) => void; show: (id: string) => void; revealAll: boolean;
+  /** Reads written answers. Without one, a written answer is checked by the learner against the rubric. */
+  tutor: Tutor | null;
+  /** The answers already given when the lesson was opened, by question. A question starts from its own. */
+  saved: Readonly<Record<string, Answer>>;
+  /** Keeps what the learner has done at a question, so the lesson can be picked up again and finished. */
+  record: (id: string, answer: Answer) => void;
+}>({
   answered: new Set(),
   answer: () => {},
   show: () => {},
   revealAll: false,
+  tutor: null,
+  saved: {},
+  record: () => {},
 });
 export const useStep = () => useContext(StepContext);
