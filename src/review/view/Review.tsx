@@ -9,6 +9,7 @@ import { Page, Waiting } from "../../app/Page.tsx";
 import type { Route } from "../../app/route.ts";
 import { awayText, dayText } from "../../app/text.ts";
 import type { CardGrade } from "../../engine/card.ts";
+import { tr } from "../../lang.ts";
 import { MARK_ICONS, TutorReply } from "../../lesson/view/questions.tsx";
 import { Feedback, Inline, S } from "../../lesson/view/text.tsx";
 import type { DueCard, Graded } from "../../server/review.ts";
@@ -22,32 +23,32 @@ type Turn = { answer: string; result: Reply | null };
 type Outcome = { card: DueCard; grade: Grade; graded: Graded | null };
 
 const R = {
-  title: "복습",
-  kinds: { recall: "기억", apply: "적용" } as const,
-  varied: "같은 원리를 새 상황으로 바꾼 질문입니다.",
-  varying: "튜터가 같은 원리를 다른 상황으로 바꿔 묻습니다",
-  write: "보지 않고 떠올려 적어 보세요",
-  show: "답 보기",
-  selfAsk: "모범 답과 비교해 스스로 채점해 주세요.",
-  self: { again: "기억 안 남", hard: "일부만", good: "맞음" } as const,
-  grades: { again: "다시", hard: "일부", good: "맞음" } as const,
+  title: tr("복습", "Review"),
+  kinds: { recall: tr("기억", "Recall"), apply: tr("적용", "Application") } as const,
+  varied: tr("같은 원리를 새 상황으로 바꾼 질문입니다.", "This question puts the same principle in a new situation."),
+  varying: tr("튜터가 같은 원리를 다른 상황으로 바꿔 묻습니다", "The tutor is putting the same principle in a different situation"),
+  write: tr("보지 않고 떠올려 적어 보세요", "Recall it without looking, and write it down"),
+  show: tr("답 보기", "Show answer"),
+  selfAsk: tr("모범 답과 비교해 스스로 채점해 주세요.", "Compare with the model answer and grade yourself."),
+  self: { again: tr("기억 안 남", "Did not remember"), hard: tr("일부만", "Partly"), good: tr("맞음", "Correct") } as const,
+  grades: { again: tr("다시", "Again"), hard: tr("일부", "Partly"), good: tr("맞음", "Correct") } as const,
   moved: {
-    good: (when: string) => `첫 답이 맞았습니다. 간격을 늘려 ${when}에 다시 묻습니다.`,
-    hard: (when: string) => `첫 답이 일부만 맞았습니다. 같은 간격으로 ${when}에 다시 묻습니다.`,
-    again: (when: string) => `첫 답이 맞지 않았습니다. 처음 간격으로 돌아가 ${when}에 다시 묻습니다.`,
+    good: (when: string) => tr(`첫 답이 맞았습니다. 간격을 늘려 ${when}에 다시 묻습니다.`, `Your first answer was correct. The interval grows: you are asked again on ${when}.`),
+    hard: (when: string) => tr(`첫 답이 일부만 맞았습니다. 같은 간격으로 ${when}에 다시 묻습니다.`, `Your first answer was partly correct. The interval stays the same: you are asked again on ${when}.`),
+    again: (when: string) => tr(`첫 답이 맞지 않았습니다. 처음 간격으로 돌아가 ${when}에 다시 묻습니다.`, `Your first answer was not correct. The interval goes back to the start: you are asked again on ${when}.`),
   },
-  unsaved: "저장하지 않는 실행이라 복습 일정은 바뀌지 않습니다.",
-  retryNote: "일정은 첫 답으로 정해졌습니다. 이어서 답해 보거나 다음 카드로 넘어갈 수 있습니다.",
-  lapsed: (n: number) => `이 카드는 ${n}번 틀렸습니다. 카드를 반복하는 것보다 수업을 다시 보는 편이 빠릅니다.`,
-  openLesson: "수업 열기",
-  next: "다음 카드",
-  end: "복습 마치기",
-  answerFirst: "첫 답이 채점되면 다음 카드로 넘어갈 수 있습니다.",
-  points: "답에 있어야 할 것",
+  unsaved: tr("저장하지 않는 실행이라 복습 일정은 바뀌지 않습니다.", "This run does not save, so the review schedule will not change."),
+  retryNote: tr("일정은 첫 답으로 정해졌습니다. 이어서 답해 보거나 다음 카드로 넘어갈 수 있습니다.", "The schedule was set by your first answer. You can keep answering or go on to the next card."),
+  lapsed: (n: number) => tr(`이 카드는 ${n}번 틀렸습니다. 카드를 반복하는 것보다 수업을 다시 보는 편이 빠릅니다.`, `You have missed this card ${n} time${n === 1 ? "" : "s"}. Going through the lesson again is quicker than repeating the card.`),
+  openLesson: tr("수업 열기", "Open lesson"),
+  next: tr("다음 카드", "Next card"),
+  end: tr("복습 마치기", "Finish review"),
+  answerFirst: tr("첫 답이 채점되면 다음 카드로 넘어갈 수 있습니다.", "You can go on to the next card once your first answer is graded."),
+  points: tr("답에 있어야 할 것", "What the answer needs"),
 };
 
 const gradeOf = (verdict: CardGrade["verdict"]): Grade => (verdict === "correct" ? "good" : verdict === "partial" ? "hard" : "again");
-const when = (on: string, graded: Graded) => `${dayText(graded.due)}(${awayText(on, graded.due)})`;
+const when = (on: string, graded: Graded) => tr(`${dayText(graded.due)}(${awayText(on, graded.due)})`, `${dayText(graded.due)} (${awayText(on, graded.due)})`);
 
 type CardProps = {
   card: DueCard; on: string; tutor: boolean;
@@ -240,18 +241,18 @@ export function Review({ tutor, saving, ready, go, onChanged }: Props) {
   useEffect(() => { if (index > 0 || ended) scrollTo(0, 0); }, [index, ended]);
   useEffect(() => { if (ended) sheet.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true }); }, [ended]);
 
-  if (failed) return <Page title={R.title} fit><p className="formfail" role="alert">복습할 카드를 읽지 못했습니다. {failed}</p></Page>;
+  if (failed) return <Page title={R.title} fit><p className="formfail" role="alert">{tr("복습할 카드를 읽지 못했습니다.", "Could not read the cards to review.")} {failed}</p></Page>;
   if (!due) return <Page title={R.title} busy />;
 
   const total = due.cards.length;
   if (total === 0) {
     return (
       <Page title={R.title} fit className="quiet">
-        <h2 className="quiettitle">오늘 복습할 카드는 없습니다</h2>
+        <h2 className="quiettitle">{tr("오늘 복습할 카드는 없습니다", "No cards to review today")}</h2>
         <p className="hquiet">
-          {due.next ? `다음 복습은 ${dayText(due.next.date)}(${awayText(due.on, due.next.date)}), ${due.next.count}장입니다.` : due.total === 0 ? "수업을 마무리하면 그 개념의 복습 카드가 생깁니다." : ""}
+          {due.next ? tr(`다음 복습은 ${dayText(due.next.date)}(${awayText(due.on, due.next.date)}), ${due.next.count}장입니다.`, `The next review is on ${dayText(due.next.date)} (${awayText(due.on, due.next.date)}), with ${due.next.count} card${due.next.count === 1 ? "" : "s"}.`) : due.total === 0 ? tr("수업을 마무리하면 그 개념의 복습 카드가 생깁니다.", "Finishing a lesson creates review cards for its concept.") : ""}
         </p>
-        <div className="row acts"><button type="button" className="btn pri" onClick={() => go({ view: "home" })}>오늘로</button></div>
+        <div className="row acts"><button type="button" className="btn pri" onClick={() => go({ view: "home" })}>{tr("오늘로", "Back to Today")}</button></div>
       </Page>
     );
   }
@@ -262,25 +263,25 @@ export function Review({ tutor, saving, ready, go, onChanged }: Props) {
     const missed = done.filter((o) => o.grade !== "good");
     const soonest = done.flatMap((o) => (o.graded ? [o.graded.due] : [])).sort()[0];
     return (
-      <Page title={R.title} crumb={`${total}장 중 ${done.length}장`} className="result"
-        foot={<><p className="pos"><span className="why">{saving ? "" : R.unsaved}</span></p><button type="button" className="btn pri next" onClick={() => go({ view: "home" })}>오늘로</button></>}>
+      <Page title={R.title} crumb={tr(`${total}장 중 ${done.length}장`, `${done.length} of ${total} card${total === 1 ? "" : "s"}`)} className="result"
+        foot={<><p className="pos"><span className="why">{saving ? "" : R.unsaved}</span></p><button type="button" className="btn pri next" onClick={() => go({ view: "home" })}>{tr("오늘로", "Back to Today")}</button></>}>
         <div ref={sheet}>
           <header className="stephead">
-            <p className="eyebrow">복습 끝</p>
-            <h2 tabIndex={-1}>오늘 복습을 마쳤습니다</h2>
+            <p className="eyebrow">{tr("복습 끝", "Review done")}</p>
+            <h2 tabIndex={-1}>{tr("오늘 복습을 마쳤습니다", "You finished today's review")}</h2>
           </header>
           <div className="body">
-            <p className="score"><b>{count("good")}<span> / {done.length}</span></b>첫 답이 맞은 카드입니다.</p>
+            <p className="score"><b>{count("good")}<span> / {done.length}</span></b>{tr("첫 답이 맞은 카드입니다.", "Cards with a correct first answer.")}</p>
             <dl className="kept">
-              {count("good") > 0 && <div><dt>{R.grades.good}</dt><dd>{count("good")}장. 간격을 늘렸습니다.</dd></div>}
-              {count("hard") > 0 && <div><dt>{R.grades.hard}</dt><dd>{count("hard")}장. 같은 간격으로 다시 묻습니다.</dd></div>}
-              {count("again") > 0 && <div><dt>{R.grades.again}</dt><dd>{count("again")}장. 내일 다시 묻고, 그 개념의 학습 기록에 적어 두었습니다.</dd></div>}
-              {soonest && <div><dt>다음 복습</dt><dd>{dayText(soonest)}({awayText(due.on, soonest)})</dd></div>}
+              {count("good") > 0 && <div><dt>{R.grades.good}</dt><dd>{tr(`${count("good")}장. 간격을 늘렸습니다.`, `${count("good")} card${count("good") === 1 ? "" : "s"}. The interval was made longer.`)}</dd></div>}
+              {count("hard") > 0 && <div><dt>{R.grades.hard}</dt><dd>{tr(`${count("hard")}장. 같은 간격으로 다시 묻습니다.`, `${count("hard")} card${count("hard") === 1 ? "" : "s"}. Asked again at the same interval.`)}</dd></div>}
+              {count("again") > 0 && <div><dt>{R.grades.again}</dt><dd>{tr(`${count("again")}장. 내일 다시 묻고, 그 개념의 학습 기록에 적어 두었습니다.`, `${count("again")} card${count("again") === 1 ? "" : "s"}. Asked again tomorrow, and noted in the study record of the concept.`)}</dd></div>}
+              {soonest && <div><dt>{tr("다음 복습", "Next review")}</dt><dd>{tr(`${dayText(soonest)}(${awayText(due.on, soonest)})`, `${dayText(soonest)} (${awayText(due.on, soonest)})`)}</dd></div>}
             </dl>
             {missed.length > 0 && (
               <section className="again">
-                <h3>다시 볼 카드</h3>
-                <p className="small">첫 답이 맞지 않았거나 일부만 맞은 카드입니다. 수업이 있으면 누르면 열립니다.</p>
+                <h3>{tr("다시 볼 카드", "Cards to look at again")}</h3>
+                <p className="small">{tr("첫 답이 맞지 않았거나 일부만 맞은 카드입니다. 수업이 있으면 누르면 열립니다.", "Cards whose first answer was not correct, or only partly correct. If a card has a lesson, clicking it opens the lesson.")}</p>
                 <ul>
                   {missed.map((o) => (
                     <li key={o.card.id}>

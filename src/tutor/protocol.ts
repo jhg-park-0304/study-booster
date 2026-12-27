@@ -22,6 +22,7 @@
 import { z } from "zod";
 import type { Exchange } from "../engine/answer.ts";
 import type { Evaluation, Try } from "../engine/evaluate.ts";
+import type { Lang } from "../lang.ts";
 import { lessonState, type Finish, type LessonState } from "../lesson/progress.ts";
 
 export type { Evaluation, Exchange, Try };
@@ -31,7 +32,13 @@ export type { Evaluation, Exchange, Try };
  * `signed-out`: it is installed and nobody is signed in to it.
  * `saving` is false in a run that must leave the study folder as it is; then a lesson starts fresh every time.
  */
-export type Status = { engine: "on" | "off" | "missing" | "signed-out"; saving: boolean; /** The study folder, for the settings screen. */ folder?: string };
+export type Status = {
+  engine: "on" | "off" | "missing" | "signed-out"; saving: boolean;
+  /** The study folder, for the settings screen. */
+  folder?: string;
+  /** The language the learner's settings name. Absent until the app has been opened once. */
+  language?: Lang;
+};
 
 export const ANSWER_MAX = 4000;
 export const QUESTION_MAX = 2000;
@@ -99,7 +106,13 @@ export const draftRequest = z.strictObject({
   source: z.enum(["tutor", "learner"]),
   parts: tocShape,
 });
-export const bookRequest = z.strictObject({ slug: bookSlug, map: z.unknown() });
+/** A map drafted from files that are waiting (sources.ts). `title` may be left to the files. */
+const sourceId = z.string().regex(/^[0-9a-f-]{36}$/);
+export const sourceDraftRequest = z.strictObject({ source: sourceId, title: z.string().trim().max(300).default("") });
+/** `source` names the waiting files a map was drafted from; they are kept with the book. */
+export const bookRequest = z.strictObject({ slug: bookSlug, map: z.unknown(), source: sourceId.optional() });
+/** One file taken in: the set it is in, the name it is kept under, its pages, and how many of them have no text to speak of. */
+export type Received = { id: string; file: string; pages: number; thin: number };
 
 export const progressRequest = z.strictObject({ lesson: lessonPath, state: lessonState });
 export const restartRequest = z.strictObject({ lesson: lessonPath });
@@ -111,7 +124,8 @@ export type Saved = { state: LessonState | null; finish: Finish | null; startAt:
 /** A lesson's place in the list: the screen reached out of how many, and whether it is finished. */
 export type Reached = { at: number; of: number; finished: boolean };
 
-export type Failure = { error: { kind: "bad-request" | "not-found" | "off" | "busy" | "unfinished" | "not-installed" | "timeout" | "failed" | "bad-output"; message: string } };
+/** `reason` says more than the kind where the screen has a sentence of its own for it (a file that cannot be used). */
+export type Failure = { error: { kind: "bad-request" | "not-found" | "off" | "busy" | "unfinished" | "not-installed" | "timeout" | "failed" | "bad-output"; message: string; reason?: string } };
 
 /** What a lesson screen needs from the tutor. `null` where a screen takes one means there is no tutor. */
 export type Tutor = {

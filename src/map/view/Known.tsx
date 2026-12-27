@@ -5,25 +5,26 @@
 import { useEffect, useRef, useState } from "react";
 import { Waiting } from "../../app/Page.tsx";
 import { DEPTH } from "../../app/text.ts";
+import { tr } from "../../lang.ts";
 import { TutorReply } from "../../lesson/view/questions.tsx";
 import { post } from "../../tutor/client.ts";
 import type { KnownOutcome } from "../../tutor/protocol.ts";
 import type { Concept, Depth } from "../schema.ts";
 
 const K = {
-  asking: "질문을 만드는 중입니다",
-  grading: "답을 읽는 중입니다",
-  lead: "아는 만큼만 한두 문장으로 답해 보세요. 모르는 질문은 비워 두면 됩니다.",
-  submit: "확인",
-  close: "닫기",
-  keep: "그대로 두기",
-  retry: "다시 시도",
-  askFailed: "질문을 만들지 못했습니다.",
-  gradeFailed: "답을 읽지 못했습니다. 쓴 답은 그대로 있습니다.",
-  blank: "(비워 둠)",
-  all: (total: number, to: Depth) => `${total}개를 모두 맞혔습니다. 이 개념은 ${toDepth(to)} 낮춰도 되겠습니다.`,
-  some: (right: number, total: number) => `${total}개 중 ${right}개를 맞혔습니다. 깊이는 그대로 두는 것을 권합니다.`,
-  lower: (to: Depth) => `${toDepth(to)} 낮추기`,
+  asking: tr("질문을 만드는 중입니다", "Writing the questions"),
+  grading: tr("답을 읽는 중입니다", "Reading your answers"),
+  lead: tr("아는 만큼만 한두 문장으로 답해 보세요. 모르는 질문은 비워 두면 됩니다.", "Answer in a sentence or two, with as much as you know. Leave blank any question you cannot answer."),
+  submit: tr("확인", "Check"),
+  close: tr("닫기", "Close"),
+  keep: tr("그대로 두기", "Keep as it is"),
+  retry: tr("다시 시도", "Try again"),
+  askFailed: tr("질문을 만들지 못했습니다.", "Could not write the questions."),
+  gradeFailed: tr("답을 읽지 못했습니다. 쓴 답은 그대로 있습니다.", "Could not read your answers. What you wrote is still here."),
+  blank: tr("(비워 둠)", "(left blank)"),
+  all: (total: number, to: Depth) => tr(`${total}개를 모두 맞혔습니다. 이 개념은 ${toDepth(to)} 낮춰도 되겠습니다.`, `You got ${total === 1 ? "the question" : `all ${total}`} right. This concept can be lowered to “${DEPTH[to]}”.`),
+  some: (right: number, total: number) => tr(`${total}개 중 ${right}개를 맞혔습니다. 깊이는 그대로 두는 것을 권합니다.`, `You got ${right} of ${total} right. It is better to keep the depth as it is.`),
+  lower: (to: Depth) => tr(`${toDepth(to)} 낮추기`, `Lower to “${DEPTH[to]}”`),
 };
 /** "‘가볍게’로", "‘건너뜀’으로": the particle follows the last sound of the name. */
 function toDepth(to: Depth): string {

@@ -10,10 +10,11 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { createWriteStream, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { today } from "../review/cards.ts";
 import { readLesson, type Places } from "./lessons.ts";
 import { logEvent } from "./log.ts";
+import { lang, tr } from "../lang.ts";
 
 export type Phase = "starting" | "reading" | "writing" | "checking" | "reviewing" | "fixing";
 export type Job = {
@@ -25,7 +26,16 @@ export type Job = {
   costUsd?: number;
   /** Why it failed, for the learner. */
   error?: string;
+  /** `ahead`: started by the server to have the next lessons ready (prepare.ts), not by the learner's button. */
+  by?: "ahead";
 };
+
+/**
+ * The model that writes lessons: the newest Opus, whatever Claude Code's own default is set to. A lesson is long,
+ * careful work that Opus does well, and the largest model would use the learner's allowance up several times faster.
+ * STUDY_LESSON_MODEL names another (an alias such as `sonnet`, or a full model id); empty leaves it to Claude Code.
+ */
+const LESSON_MODEL = process.env.STUDY_LESSON_MODEL ?? "opus";
 
 /** The longest a lesson may take before it is stopped. */
 const LIMIT_MS = 50 * 60_000;
@@ -33,10 +43,11 @@ const LIMIT_MS = 50 * 60_000;
 export function createJobs(places: Places) {
   const jobs: Job[] = [];
   const children = new Map<string, ChildProcess>();
+  let ended = () => {};
   process.on("exit", () => { for (const child of children.values()) child.kill(); });
 
-  function start(book: string, concept: string, title: string, again: boolean): Job {
-    const job: Job = { id: `${Date.now().toString(36)}-${concept}`, book, concept, title, state: "running", phase: "starting", startedAt: new Date().toISOString() };
+  function start(book: string, concept: string, title: string, again: boolean, by?: "ahead"): Job {
+    const job: Job = { id: `${Date.now().toString(36)}-${concept}`, book, concept, title, state: "running", phase: "starting", startedAt: new Date().toISOString(), ...(by ? { by } : {}) };
     jobs.unshift(job);
     jobs.splice(20);
     const logs = join(places.studyHome, "log", "generate");
@@ -48,12 +59,14 @@ export function createJobs(places: Places) {
     const child = stub
       ? spawn(process.execPath, [stub, book, concept], { cwd: places.appRoot, env: { ...process.env, STUDY_HOME: places.studyHome }, stdio: ["ignore", "pipe", "pipe"] })
       : spawn("claude", [
-        "-p", `/lesson ${book} ${concept}${again ? " 다시" : ""}`,
+        // The skill writes to ../personal unless it is told where the study folder is.
+        "-p", `/lesson ${book} ${concept}${again ? " 다시" : ""}${resolve(places.studyHome) === resolve(places.appRoot, "..", "personal") ? "" : ` 학습폴더=${resolve(places.studyHome)}`}${lang() === "en" ? " 언어=en" : ""}`,
         "--add-dir", places.studyHome,
         "--permission-mode", "acceptEdits",
         "--allowedTools", "Bash(node scripts/check-lesson.ts:*)",
         "--disallowedTools", "WebSearch", "WebFetch",
         "--output-format", "stream-json", "--verbose",
+        ...(LESSON_MODEL ? ["--model", LESSON_MODEL] : []),
       ], { cwd: places.appRoot, env: { ...process.env, STUDY_HOME: places.studyHome }, stdio: ["ignore", "pipe", "pipe"] });
     children.set(job.id, child);
 
@@ -85,7 +98,7 @@ export function createJobs(places: Places) {
       lines.forEach(read);
     });
     child.stderr!.on("data", (chunk: Buffer) => { err += chunk; });
-    const timer = setTimeout(() => { err = "50분 안에 끝나지 않아 멈췄습니다."; child.kill(); }, LIMIT_MS);
+    const timer = setTimeout(() => { err = tr("50분 안에 끝나지 않아 멈췄습니다.", "Stopped: it did not finish within 50 minutes."); child.kill(); }, LIMIT_MS);
     const end = (failure?: string) => {
       if (job.state !== "running" && job.state !== "cancelled") return;
       clearTimeout(timer);
@@ -97,16 +110,19 @@ export function createJobs(places: Places) {
       // The lesson on disk decides: a run that says it finished but left no valid lesson has failed.
       const ok = !failure && readLesson(places, `books/${book}/${concept}`) !== null;
       job.state = ok ? "done" : "failed";
-      if (!ok) job.error = (failure || err || last || "수업 파일이 만들어지지 않았습니다.").trim().slice(0, 600);
+      if (!ok) job.error = (failure || err || last || tr("수업 파일이 만들어지지 않았습니다.", "No lesson file was made.")).trim().slice(0, 600);
       logEvent(places, { kind: "lesson-generated", book, concept, ok, minutes, costUsd: job.costUsd ?? 0, on: today() });
+      ended();
     };
-    child.on("error", (e: NodeJS.ErrnoException) => end(e.code === "ENOENT" ? "Claude Code를 찾지 못했습니다. 설치하고 로그인했는지 확인해 주세요." : e.message));
-    child.on("close", (code) => { if (buffer) read(buffer); end(code === 0 ? undefined : err || last || `claude가 ${code}로 끝났습니다.`); });
+    child.on("error", (e: NodeJS.ErrnoException) => end(e.code === "ENOENT" ? tr("Claude Code를 찾지 못했습니다. 설치하고 로그인했는지 확인해 주세요.", "Claude Code was not found. Check that it is installed and signed in.") : e.message));
+    child.on("close", (code) => { if (buffer) read(buffer); end(code === 0 ? undefined : err || last || tr(`claude가 ${code}로 끝났습니다.`, `claude exited with ${code}.`)); });
     return job;
   }
 
   return {
     list: (): Job[] => jobs,
+    /** Called each time a lesson stops being written, however it ended. */
+    whenEnded(run: () => void): void { ended = run; },
     running: (): Job | undefined => jobs.find((j) => j.state === "running"),
     start,
     cancel(id: string): boolean {
@@ -115,6 +131,7 @@ export function createJobs(places: Places) {
       job.state = "cancelled";
       job.endedAt = new Date().toISOString();
       children.get(id)?.kill();
+      ended();
       return true;
     },
   };

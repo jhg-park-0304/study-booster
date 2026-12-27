@@ -12,7 +12,14 @@ export function checkMap(map: BookMap): Issue[] {
     const studied = STUDIED.includes(concept.depth);
     if (studied && !concept.status) issues.push({ path: concept.slug, message: `a ${concept.depth} concept needs a status` });
     if (!studied && concept.status) issues.push({ path: concept.slug, message: `a ${concept.depth} concept is not studied, so it has no status; change its depth first` });
+    if (concept.source) {
+      const file = map.book.sources?.find((f) => f.file === concept.source!.file);
+      if (!file) issues.push({ path: concept.slug, message: `its pages are in "${concept.source.file}", which is not one of the book's files` });
+      else if (concept.source.from > concept.source.to || concept.source.to > file.pages) issues.push({ path: concept.slug, message: `pages ${concept.source.from}-${concept.source.to} are not in "${file.file}", which has ${file.pages}` });
+    }
   }
+  const files = (map.book.sources ?? []).map((f) => f.file);
+  if (new Set(files).size !== files.length) issues.push({ path: "book.sources", message: "a file is named twice" });
 
   const chapters = map.parts.flatMap((p) => p.chapters.map((c) => c.number));
   chapters.forEach((n, i) => {

@@ -8,16 +8,19 @@
 
 ```
 learner/profile.md                  학습자 프로필. 설정에서 고치면 이전 것은 learner/history/에 남는다
-settings.json                       복습 알림을 켤지와 시각
+settings.json                       복습 알림을 켤지와 시각, 언어(ko 또는 en), 수업을 몇 개 미리 만들지
 books/<책>/map.json                 개념 지도, 깊이, 공부 순서, 진행 상태
 books/<책>/map.md                   map.json에서 만든 읽기용 지도
+books/<책>/source/                  PDF 자료로 만든 책만. 올린 PDF와, 쪽별로 뽑은 글(.txt)
 books/<책>/lessons/<개념>/           생성된 수업(lesson.json, sandbox/)과 진행 상태(progress.json)
 books/<책>/concepts/<개념>.md        개념별 학습 기록
 review/cards.json                   복습 카드와 일정
 log/events.jsonl                    한 일의 기록 (복습, 마친 수업, 연 수업, 표시, 생성, 아는지 확인). 홈의 숫자가 여기서 나온다
 log/generate/                       수업을 만들 때 Claude Code가 낸 출력
 log/notice.json                     복습 알림을 마지막으로 보낸 날
+log/prepare.lock                    수업을 미리 쓰는 서버의 표시. 서버 둘이 같은 수업을 쓰지 않게 한다
 feedback/flags.jsonl                "이 설명이 이상합니다"로 남긴 표시
+incoming/                           올렸지만 아직 책으로 추가하지 않은 PDF. 하루가 지나면 지운다
 ```
 
 모두 사람이 읽을 수 있는 텍스트다. 백업하려면 이 폴더를 복사하면 되고, 지우면 기록이 사라진다.
@@ -30,6 +33,9 @@ feedback/flags.jsonl                "이 설명이 이상합니다"로 남긴 �
 - 해당 수업이나 카드의 질문, 채점 기준, 학습자가 쓴 답
 - 수업 중 튜터에게 한 질문과 그 화면의 내용
 - 개념의 학습 기록 (복습에서 예전에 통한 설명을 다시 쓰기 위해)
+- PDF 자료로 공부할 때: 올린 자료의 글(지도를 만들 때), 개념에 해당하는 쪽의 글과 PDF 그 쪽(수업을 만들 때)
+
+PDF에서 글을 뽑는 일은 이 컴퓨터에서 한다(`unpdf`). 파일 자체는 학습 폴더 밖으로 복사하지 않는다.
 
 Claude Code는 이것을 로그인한 계정으로 Anthropic에 보낸다. 그 뒤의 처리와 보관은 사용자의 Claude 계정에 적용되는 Anthropic의 약관과 설정을 따른다. 앱은 그 밖의 어느 곳으로도 보내지 않는다. 분석 도구나 오류 수집도 없다.
 

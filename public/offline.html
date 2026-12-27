@@ -17,17 +17,29 @@
   code { display: block; font: 15px/1.6 ui-monospace, "SF Mono", Menlo, monospace; background: var(--cell); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; user-select: all; }
   button { font: inherit; font-weight: 600; font-size: 16px; color: #fff; background: var(--pri); border: 0; border-radius: 14px; min-height: 44px; padding: 0 18px; cursor: pointer; }
   button:focus-visible { outline: 3px solid #007aff; outline-offset: 2px; }
+  html[lang="ko"] [lang="en"], html[lang="en"] [lang="ko"] { display: none; }
 </style>
+<script>
+  // One language is shown: the one the app was last told in this browser, or else the browser's own. The rule above hides the other.
+  (() => {
+    let kept = null;
+    try { kept = localStorage.getItem("study-booster.lang"); } catch { /* storage can be closed to the page */ }
+    document.documentElement.lang = kept === "ko" || kept === "en" ? kept : navigator.language.toLowerCase().startsWith("ko") ? "ko" : "en";
+  })();
+</script>
 </head>
 <body>
 <main>
-  <h1>서버가 꺼져 있습니다</h1>
-  <p>Study Booster는 이 컴퓨터에서 도는 서버를 여는 창입니다. 지금은 그 서버가 응답하지 않습니다.</p>
-  <p class="small">앱 폴더에서 아래 명령으로 켭니다. 서버가 켜지면 이 창은 저절로 넘어갑니다.</p>
+  <h1><span lang="ko">서버가 꺼져 있습니다</span><span lang="en">The server is not running</span></h1>
+  <p lang="ko">Study Booster는 이 컴퓨터에서 도는 서버를 여는 창입니다. 지금은 그 서버가 응답하지 않습니다.</p>
+  <p lang="en">Study Booster is a window onto a server running on this computer. That server is not answering right now.</p>
+  <p class="small" lang="ko">앱 폴더에서 아래 명령으로 켭니다. 서버가 켜지면 이 창은 저절로 넘어갑니다.</p>
+  <p class="small" lang="en">Start it with the command below, from the app folder. When the server is up, this window moves on by itself.</p>
   <code>pnpm start</code>
-  <p class="small">로그인할 때마다 저절로 켜지게 하려면 한 번만 실행합니다.</p>
+  <p class="small" lang="ko">로그인할 때마다 저절로 켜지게 하려면 한 번만 실행합니다.</p>
+  <p class="small" lang="en">To have it start by itself every time you log in, run this once.</p>
   <code>pnpm app:install</code>
-  <button type="button" onclick="location.reload()">다시 시도</button>
+  <button type="button" onclick="location.reload()"><span lang="ko">다시 시도</span><span lang="en">Try again</span></button>
 </main>
 <script>
   // Looks for the server every few seconds and goes back to the app as soon as it answers.

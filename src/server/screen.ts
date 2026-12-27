@@ -5,6 +5,7 @@
  * answer yet is given without its answer, so the tutor cannot hand it over by accident.
  */
 import type { Block, Lesson, Step } from "../lesson/schema.ts";
+import { tr } from "../lang.ts";
 
 type Find = { step: Step; block: Block } | null;
 
@@ -14,10 +15,13 @@ export function findBlock(lesson: Lesson, id: string): Find {
   return null;
 }
 
-export const STAGES = ["예측 질문", "Big Picture", "Core Concepts", "Technical Depth", "내 시스템에 대입", "Trade-offs", "오해 점검", "Active Recall", "응용문제"];
+const STAGES_KO = ["예측 질문", "Big Picture", "Core Concepts", "Technical Depth", "내 시스템에 대입", "Trade-offs", "오해 점검", "Active Recall", "응용문제"];
+const STAGES_EN = ["Prediction", "Big Picture", "Core Concepts", "Technical Depth", "In My System", "Trade-offs", "Misconceptions", "Active Recall", "Application"];
+/** The stage names in the language in use. The same nine as the screen's (src/app/text.ts). */
+export const stages = () => tr(STAGES_KO, STAGES_EN);
 
 export const headingOf = (lesson: Lesson, step: Step) =>
-  `Lesson: ${lesson.meta.title}${lesson.meta.chapter ? ` (${lesson.meta.chapter})` : ""}\nScreen: stage ${step.stage} ${STAGES[step.stage]}, "${step.title}"`;
+  `Lesson: ${lesson.meta.title}${lesson.meta.chapter ? ` (${lesson.meta.chapter})` : ""}\nScreen: stage ${step.stage} ${stages()[step.stage]}, "${step.title}"`;
 
 function line(b: Block, answered: ReadonlySet<string>): string {
   switch (b.type) {

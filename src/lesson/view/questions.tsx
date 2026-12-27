@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Evaluation } from "../../tutor/protocol.ts";
 import { numericMark, type AnswerOf } from "../progress.ts";
+import { tr } from "../../lang.ts";
 import type { Block } from "../schema.ts";
 import { Feedback, Inline, S, kindOf, sansTag, useStep, type Kind } from "./text.tsx";
 
@@ -112,7 +113,7 @@ export function Predict({ b }: { b: Of<"predict"> }) {
     const branch = !b.feedback ? "" : Math.abs(gap) <= b.tolerance ? b.feedback.close : gap > 0 ? b.feedback.high : b.feedback.low;
     return (
       <>
-        예측은 {given}{b.unit}, 실제는 약 <b>{b.answer}{b.unit}</b>입니다{b.answerNote && <>(<Inline text={b.answerNote} />)</>}.{" "}
+        {tr(<>예측은 {given}{b.unit}, 실제는 약 <b>{b.answer}{b.unit}</b>입니다{b.answerNote && <>(<Inline text={b.answerNote} />)</>}.{" "}</>, <>Your prediction was {given}{b.unit}; the actual value is about <b>{b.answer}{b.unit}</b>{b.answerNote && <> (<Inline text={b.answerNote} />)</>}.{" "}</>)}
         {branch && <><Inline text={branch} />{" "}</>}
         <Inline text={b.reveal} />
       </>

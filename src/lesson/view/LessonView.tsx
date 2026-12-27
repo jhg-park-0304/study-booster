@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { post } from "../../tutor/client.ts";
+import { tr } from "../../lang.ts";
 import type { Tutor } from "../../tutor/protocol.ts";
 import type { Session } from "../../tutor/session.ts";
 import { isAnswered, type Finish } from "../progress.ts";
@@ -144,7 +145,7 @@ function StepView({ step, base, split, revealAll, index, total, tutor, session, 
     <StepContext.Provider value={context}>
       <div className="col" ref={column}>
         <header className="stephead">
-          <p className="eyebrow" data-chrome>{step.stage}단계 · {S.stages[step.stage]}</p>
+          <p className="eyebrow" data-chrome>{tr(`${step.stage}단계`, `Stage ${step.stage}`)} · {S.stages[step.stage]}</p>
           <h2 tabIndex={-1}>{step.title}</h2>
         </header>
         <div className="body">{step.blocks.map((b, i) => (staged && isFigure(b) ? null : <BlockView key={i} b={b} base={base} />))}</div>
@@ -213,9 +214,9 @@ function Recall({ lesson, session, leftAt, onDone }: { lesson: Lesson; session: 
               {text.trim() && <p className="mine"><span className="lbl">{S.recall.mine}</span>{text.trim()}</p>}
               <div className="marks">
                 <p className="lbl">{S.recall.seen}</p>
-                <ol className="seen">{seen.map((s) => <li key={s.id}><span className="met">{s.stage}단계</span>{s.title}</li>)}</ol>
+                <ol className="seen">{seen.map((s) => <li key={s.id}><span className="met">{tr(`${s.stage}단계`, `Stage ${s.stage}`)}</span>{s.title}</li>)}</ol>
               </div>
-              <Feedback kind="info" label={S.recall.stopped}>{at.stage}단계 {S.stages[at.stage]} · {at.title}</Feedback>
+              <Feedback kind="info" label={S.recall.stopped}>{tr(`${at.stage}단계`, `Stage ${at.stage}`)} {S.stages[at.stage]} · {at.title}</Feedback>
               <p className="small">{S.recall.compare}</p>
             </>
           )}
@@ -322,20 +323,20 @@ export function LessonView({ lesson, base, session, split = false, revealAll = f
           <span className="depth">{lesson.meta.depth === "deep" ? S.deep : S.skim}</span>
         </p>
         <h1>{lesson.meta.title}</h1>
-        <ol className="stages" aria-label="학습 단계">
+        <ol className="stages" aria-label={tr("학습 단계", "Lesson stages")}>
           {S.stages.map((name, s) => {
             const screens = stages.flatMap((stage, i) => (stage === s ? [i] : []));
             const seen = result ? screens.length : screens.filter((i) => i <= index).length;
             const state = !screens.length ? "none" : result || s < step.stage ? "done" : s === step.stage ? "cur" : "todo";
             return (
-              <li key={s} className={state} title={`${s}단계 ${name}`} aria-current={!result && s === step.stage ? "step" : undefined}>
+              <li key={s} className={state} title={tr(`${s}단계 ${name}`, `Stage ${s}: ${name}`)} aria-current={!result && s === step.stage ? "step" : undefined}>
                 <span className="track"><span className="fill" style={{ transform: `scaleX(${screens.length ? seen / screens.length : 0})` }} /></span>
                 <span className="num">{s}<span className="name"> {name}</span></span>
               </li>
             );
           })}
         </ol>
-        {lesson.meta.partial && <p className="proto">일부 단계만 담은 수업입니다. {Math.min(...stages)}~{Math.max(...stages)}단계가 들어 있습니다.</p>}
+        {lesson.meta.partial && <p className="proto">{tr(`일부 단계만 담은 수업입니다. ${Math.min(...stages)}~${Math.max(...stages)}단계가 들어 있습니다.`, `This lesson holds only some of the stages: stages ${Math.min(...stages)}–${Math.max(...stages)}.`)}</p>}
       </header>
       <div className="deck">
       <section className={paired ? "lesson paired" : "lesson"} ref={card}>

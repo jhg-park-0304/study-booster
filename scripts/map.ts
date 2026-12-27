@@ -14,12 +14,16 @@
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { langFrom } from "../src/lang.ts";
 import { renderMap, statusLabel } from "../src/map/markdown.ts";
+import { languageOf } from "../src/server/profile.ts";
 import { conceptsOf, STUDIED, type BookMap, type Status } from "../src/map/schema.ts";
 import { loadMap, mapFiles, MapError, setStatus } from "../src/map/store.ts";
 import { today } from "../src/review/cards.ts";
 
 const HOME = resolve(process.env.STUDY_HOME ?? join(import.meta.dirname, "..", "..", "personal"));
+// map.md is written in the language the learner set in the app.
+langFrom(languageOf({ appRoot: resolve(import.meta.dirname, ".."), studyHome: HOME }));
 const [command, book, ...rest] = process.argv.slice(2);
 const fail = (message: string): never => { console.error(message); process.exit(1); };
 if (!command || !book || !["check", "render", "next", "status"].includes(command)) {

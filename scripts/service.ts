@@ -71,7 +71,10 @@ if (command === "print") {
   mkdirSync(dirname(LOG), { recursive: true });
   launchctl("bootout", `${DOMAIN}/${LABEL}`);
   writeFileSync(PLIST, plist());
-  if (launchctl("bootstrap", DOMAIN, PLIST) === null) { console.error(`launchctl could not load ${PLIST}. See ${LOG}.`); process.exit(1); }
+  // Stopping a server that is running takes a moment, and loading it again before it has gone fails. So it is tried a few times.
+  let loaded = false;
+  for (let i = 0; i < 10 && !(loaded = launchctl("bootstrap", DOMAIN, PLIST) !== null); i++) await new Promise((r) => setTimeout(r, 500));
+  if (!loaded) { console.error(`launchctl could not load ${PLIST}. See ${LOG}.`); process.exit(1); }
   let engine: string | null = null;
   for (let i = 0; i < 20 && !(engine = await answers()); i++) await new Promise((r) => setTimeout(r, 500));
   if (!engine) { console.error(`Registered, but the server does not answer at ${URL}. See ${LOG}.`); process.exit(1); }

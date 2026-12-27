@@ -26,6 +26,11 @@ const status = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("done"), date: day }),
 ]);
 
+/** A file's name in the book's source/ folder: no folders, no hidden files. */
+const fileName = line.max(120).regex(/^[^/\\.][^/\\]*$/, "a file name, not a path");
+/** Where a concept is in the files the map was made from: the pages of one file, counted from 1. */
+const pages = z.strictObject({ file: fileName, from: z.number().int().min(1), to: z.number().int().min(1) });
+
 const concept = z.strictObject({
   slug,
   title: line,
@@ -34,6 +39,8 @@ const concept = z.strictObject({
   why: line,
   /** Present exactly when the concept is studied (deep or skim). */
   status: status.optional(),
+  /** Only in a map made from files (`book.sources`): the pages its lesson is written from. */
+  source: pages.optional(),
 });
 
 const chapter = z.strictObject({ number: z.number().int().min(1), title: line, concepts: z.array(concept).min(1) });
@@ -53,6 +60,12 @@ export const bookMap = z.strictObject({
     edition: line,
     /** What the map was written from: the tutor's knowledge, a table of contents the learner read out, the text itself. */
     basis: line,
+    /**
+     * The files the map was made from, kept in the book's source/ folder with their text beside them. Present
+     * only when the book is studied from files the learner put in (lecture slides, notes) and not from the
+     * tutor's own knowledge of a published book.
+     */
+    sources: z.array(z.strictObject({ file: fileName, pages: z.number().int().min(1) })).min(1).optional(),
   }),
   /** Anything else a reader of the map should know, one line each. */
   notes: z.array(line),
@@ -64,6 +77,7 @@ export type BookMap = z.infer<typeof bookMap>;
 export type Concept = z.infer<typeof concept>;
 export type Status = z.infer<typeof status>;
 export type Depth = (typeof DEPTHS)[number];
+export type Pages = z.infer<typeof pages>;
 
 /** Every concept in the book's order, with the chapter it belongs to. */
 export const conceptsOf = (map: BookMap) =>

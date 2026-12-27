@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { dueCards, loadCards, storeFile, today } from "../review/cards.ts";
 import type { Places } from "./lessons.ts";
 import { readSettings } from "./profile.ts";
+import { tr } from "../lang.ts";
 
 const CHECK_EVERY_MS = 10 * 60 * 1000;
 const sentFile = (places: Places) => join(places.studyHome, "log", "notice.json");
@@ -32,7 +33,7 @@ export function reviewNotice(places: Places, now = new Date(), send: Send = bann
   try { if (existsSync(file) && (JSON.parse(readFileSync(file, "utf8")) as { on?: string }).on === on) return "already"; } catch { /* an unreadable note is written again */ }
   const due = dueCards(loadCards(storeFile(places.studyHome)), on).length;
   if (due === 0) return "none-due";
-  send("Study Booster", `오늘 복습할 카드가 ${due}장 있습니다.`);
+  send("Study Booster", tr(`오늘 복습할 카드가 ${due}장 있습니다.`, `${due} review card${due === 1 ? " is" : "s are"} due today.`));
   mkdirSync(join(places.studyHome, "log"), { recursive: true });
   writeFileSync(file, JSON.stringify({ on, cards: due }) + "\n");
   return "sent";

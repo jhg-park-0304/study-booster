@@ -51,10 +51,12 @@
 | `book.slug` | `books/` 아래의 폴더 이름과 같아야 한다 |
 | `book.edition` | 지도가 따르는 판본. 수업 생성과 검토가 이것을 기준으로 삼는다 |
 | `book.basis` | 지도를 무엇으로 썼는지(튜터의 지식, 학습자가 불러 준 목차, 원문) |
+| `book.sources` | PDF 자료로 만든 지도에만 있다. `books/<책>/source/`에 있는 파일의 이름(`file`)과 쪽수(`pages`) |
 | `plan.sessions` | 공부하는 순서. 한 번 앉아서 하는 분량씩 묶는다. `also`는 개념이 아닌 할 일 |
 | `parts[].title` | 책에 부가 없으면 제목 없는 부 하나를 둔다 |
 | `concepts[].depth` | `deep`, `skim`, `skip`, `read`(원문으로 읽는 편이 나은 부분) |
 | `concepts[].why` | 이 깊이로 정한 이유. 학습자의 업무와 닿는 지점 한 줄 |
+| `concepts[].source` | `book.sources`가 있는 지도에서, 이 개념이 있는 파일과 쪽(`file`, `from`, `to`. 쪽은 1부터). 수업을 이 쪽에서 쓴다 |
 | `concepts[].status` | `todo`, `doing`(도달한 단계 `stage` 0~8), `done`(마친 날짜 `date`) |
 
 글은 모두 한 줄이다. 표의 칸에 들어가기 때문이다.

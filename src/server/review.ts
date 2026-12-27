@@ -13,12 +13,13 @@ import { dueCards, gradeCard, loadCards, saveCards, storeFile, today, type Card,
 import type { Places } from "./lessons.ts";
 import { logEvent } from "./log.ts";
 import { recordPath } from "./record.ts";
+import { tr } from "../lang.ts";
 
 /**
  * A card's question as the learner sees it. Cards written by the tutor skills open an `apply` question with a note
- * to the tutor ("[시험하는 것: ...] 예시 시나리오:"); shown as it is, the note would give the answer's direction away.
+ * to the tutor ("[시험하는 것: ...] 예시 시나리오:", or in an English lesson "[Tests: ...] Example scenario:"); shown as it is, the note would give the answer's direction away.
  */
-export const shownQuestion = (q: string) => q.replace(/^\s*\[시험하는 것:[^\]]*\]\s*/, "").replace(/^예시 시나리오:\s*/, "");
+export const shownQuestion = (q: string) => q.replace(/^\s*\[(?:시험하는 것|Tests):[^\]]*\]\s*/, "").replace(/^(?:예시 시나리오|Example scenario):\s*/, "");
 
 /** A card as the review screen gets it: without its answer. */
 export type DueCard = { id: string; book: string; bookTitle: string; concept: string; conceptTitle: string; type: Card["type"]; q: string; box: number; lapses: number; due: string; lesson: string | null };
@@ -100,7 +101,7 @@ export function createReview(places: Places) {
   function noteMiss(card: Card, gap: string): void {
     const file = recordPath(places, card.book, card.concept);
     if (!existsSync(file)) return;
-    const heading = "## 복습에서 틀린 것";
+    const heading = tr("## 복습에서 틀린 것", "## Missed in review");
     const line = `- (${today()}) ${card.q.replace(/\s+/g, " ").slice(0, 120)}${gap ? `: ${gap}` : ""}`;
     appendFileSync(file, `${readFileSync(file, "utf8").includes(heading) ? "" : `\n${heading}\n\n`}${line}\n`);
   }

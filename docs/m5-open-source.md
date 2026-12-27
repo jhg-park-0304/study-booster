@@ -43,7 +43,7 @@ README만 보고 설치한 사람이 개념 하나를 끝낸다.
 
 - **문서.** [README](../README.md)(무엇인지, 필요한 것, 설치, 첫 개념까지), [학습 방법](learning-method.md), [기록과 데이터](data.md), [기여 안내](../CONTRIBUTING.md)(블록 종류 추가, 튜터 지침 고치기).
 - **라이선스.** MIT로 `LICENSE`를 넣었다. 저작권자는 "study-booster contributors"로 적었다.
-- **첫 실행.** Claude Code가 없을 때와 로그아웃 상태일 때를 구분해 무엇을 해야 하는지 안내한다(`claude --version`, `claude auth status`). 학습 폴더가 없으면 만들고 프로필 설정으로 이어진다. 설치는 `pnpm app:install` 하나다.
+- **첫 실행.** Claude Code가 없을 때와 로그아웃 상태일 때를 구분해 무엇을 해야 하는지 안내한다(`claude --version`, `claude auth status`). 학습 폴더가 없으면 만들고 프로필 설정으로 이어진다. 설치는 `node scripts/setup.mjs` 하나다(2026-12-26, 그 전에는 `pnpm app:install`). 필요한 것이 빠졌으면 바꾸기 전에 멈추고 알려주며, Claude에게 설치를 맡길 때 따를 순서는 [setup.md](setup.md)에 있다.
 - **개인 정보.** 추적되는 파일과 추적되지 않는 파일(무시 목록 제외)에 이름, 이메일, 회사에 해당하는 글자가 없는 것을 확인했다. 튜터 지침에 적혀 있던 특정 업무를 뺐다. 커밋 이력은 첫 커밋 하나다.
 
 ## 공개 전에 정할 것

@@ -20,6 +20,8 @@ import { finishLesson, noteStage, unanswered } from "./finish.ts";
 import { lessonIndex, locate, MIME, readLesson, type Places } from "./lessons.ts";
 import { logEvent } from "./log.ts";
 import { createRoutes } from "./routes.ts";
+import { languageOf, readProfile, readSettings } from "./profile.ts";
+import { langFrom } from "../lang.ts";
 import { today } from "../review/cards.ts";
 import { clearProgress, readProgress, writeProgress } from "./progress.ts";
 import { findBlock, headingOf, screenText } from "./screen.ts";
@@ -41,12 +43,13 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.setHeader("Cache-Control", "no-store");
   res.end(JSON.stringify(body));
 }
-const fail = (res: ServerResponse, kind: Failure["error"]["kind"], message: string) => send(res, STATUS[kind], { error: { kind, message } } satisfies Failure);
+const fail = (res: ServerResponse, kind: Failure["error"]["kind"], message: string, reason?: string) => send(res, STATUS[kind], { error: { kind, message, ...(reason ? { reason } : {}) } } satisfies Failure);
 
 /** A request the server will not carry out, with the reason the screen is given. */
 class Refused extends Error {
   kind: Failure["error"]["kind"];
-  constructor(kind: Failure["error"]["kind"], message: string) { super(message); this.kind = kind; }
+  reason?: string;
+  constructor(kind: Failure["error"]["kind"], message: string, reason?: string) { super(message); this.kind = kind; this.reason = reason; }
 }
 
 function fromHere(req: IncomingMessage): boolean {
@@ -80,6 +83,11 @@ export type ServerOptions = Places & {
 
 export function createApi(options: ServerOptions) {
   const places: Places = { appRoot: options.appRoot, studyHome: options.studyHome };
+  // Everything the server and the tutor write follows the learner's language setting from here on.
+  langFrom(languageOf(places));
+  // A study folder with a profile and no language is from before there was a choice, and it was Korean. A check run
+  // names none, so the page it opens keeps the language the check opened it in.
+  const storedLanguage = () => (check ? undefined : readSettings(places).language ?? (readProfile(places) === null ? undefined : "ko"));
   // STUDY_CHECK=1 marks an automated check: no tutor, and the study folder is left as it is.
   const check = process.env.STUDY_CHECK === "1";
   const engineOn = options.engine ?? (!check && process.env.STUDY_ENGINE !== "off");
@@ -129,12 +137,13 @@ export function createApi(options: ServerOptions) {
       send(res, 200, await run(input, gone.signal));
     } catch (e) {
       if (gone.signal.aborted) return;
-      if (e instanceof EngineError || e instanceof Refused) return fail(res, e.kind, e.message);
+      if (e instanceof Refused) return fail(res, e.kind, e.message, e.reason);
+      if (e instanceof EngineError) return fail(res, e.kind, e.message);
       fail(res, "failed", (e as Error).message);
     } finally { if (needs === "engine") running--; }
   }
 
-  const more = createRoutes({ places, engineOn, saving, isInstalled, learner, send, fail, act, refuse: (kind, message) => new Refused(kind, message) });
+  const more = createRoutes({ places, engineOn, saving, isInstalled, learner, send, fail, act, refuse: (kind, message, reason) => new Refused(kind, message, reason) });
 
   /** Answers the request if it is one of ours. Resolves to false when it is not, so the caller can pass it on. */
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
@@ -161,7 +170,7 @@ export function createApi(options: ServerOptions) {
     }
 
     if (path === "/api/status") {
-      send(res, 200, { engine: !engineOn ? "off" : await engineState(), saving, folder: places.studyHome.replace(homedir(), "~") } satisfies Status);
+      send(res, 200, { engine: !engineOn ? "off" : await engineState(), saving, folder: places.studyHome.replace(homedir(), "~"), language: storedLanguage() } satisfies Status);
       return true;
     }
     if (path === "/api/progress" && req.method === "GET") {

@@ -4,10 +4,11 @@
  */
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { MapDraft, Toc } from "../engine/outline.ts";
-import { STUDIED, type BookMap, type Depth } from "../map/schema.ts";
+import type { MapDraft, SourceDraft, Toc } from "../engine/outline.ts";
+import { STUDIED, type BookMap, type Depth, type Pages } from "../map/schema.ts";
 import { MapError, saveMap, validateMap } from "../map/store.ts";
 import type { Places } from "./lessons.ts";
+import { tr } from "../lang.ts";
 
 /** A folder name from a title: its letters and digits, hyphenated. A title with none of them gets "book". */
 export function slugFor(title: string): string {
@@ -22,7 +23,7 @@ export function slugFor(title: string): string {
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** Puts a draft into the map's shape, mending what a draft commonly gets wrong, so that it passes the map's rules. */
-export function assembleMap(input: { slug: string; title: string; author: string; edition: string; basis: string; parts: Toc; draft: MapDraft }): BookMap {
+export function assembleMap(input: { slug: string; title: string; author: string; edition: string; basis: string; parts: Toc; draft: MapDraft; sources?: { file: string; pages: number }[]; where?: Map<string, Pages> }): BookMap {
   const byChapter = new Map(input.draft.chapters.map((c) => [c.number, c.concepts]));
   const taken = new Set<string>();
   const depths = new Map<string, Depth>();
@@ -32,12 +33,13 @@ export function assembleMap(input: { slug: string; title: string; author: string
       number: chapter.number,
       title: oneLine(chapter.title),
       // A chapter the draft left out is kept, as one part to read in the book.
-      concepts: (byChapter.get(chapter.number) ?? [{ slug: `chapter-${chapter.number}`, title: oneLine(chapter.title), depth: "read" as const, why: "초안이 이 챕터의 개념을 나누지 못했다. 책으로 읽거나 지도에서 직접 정한다." }]).map((c) => {
+      concepts: (byChapter.get(chapter.number) ?? [{ slug: `chapter-${chapter.number}`, title: oneLine(chapter.title), depth: "read" as const, why: tr("초안이 이 챕터의 개념을 나누지 못했다. 책으로 읽거나 지도에서 직접 정한다.", "The draft could not split this chapter into concepts. Read it in the book, or set it yourself in the map.") }]).map((c) => {
         let slug = c.slug;
         for (let n = 2; taken.has(slug); n++) slug = `${c.slug}-${n}`;
         taken.add(slug);
         depths.set(slug, c.depth);
-        return { slug, title: oneLine(c.title), depth: c.depth, why: oneLine(c.why), ...(STUDIED.includes(c.depth) ? { status: { state: "todo" as const } } : {}) };
+        const source = input.where?.get(c.slug);
+        return { slug, title: oneLine(c.title), depth: c.depth, why: oneLine(c.why), ...(STUDIED.includes(c.depth) ? { status: { state: "todo" as const } } : {}), ...(source ? { source } : {}) };
       }),
     })),
   }));
@@ -51,12 +53,46 @@ export function assembleMap(input: { slug: string; title: string; author: string
   if (!sessions.length) throw new MapError("the draft has nothing to study");
   const map: BookMap = {
     version: 0,
-    book: { slug: input.slug, title: oneLine(input.title), author: oneLine(input.author) || "(저자 미상)", edition: oneLine(input.edition) || "(판본 미확인)", basis: oneLine(input.basis) },
-    notes: ["깊이와 순서는 튜터의 초안이다. 지도 화면에서 고친다.", ...input.draft.notes.map(oneLine)],
+    book: { slug: input.slug, title: oneLine(input.title), author: oneLine(input.author) || tr("(저자 미상)", "(author unknown)"), edition: oneLine(input.edition) || tr("(판본 미확인)", "(edition not checked)"), basis: oneLine(input.basis), ...(input.sources ? { sources: input.sources } : {}) },
+    notes: [tr("깊이와 순서는 튜터의 초안이다. 지도 화면에서 고친다.", "Depths and order are the tutor's draft. Change them on the map screen."), ...input.draft.notes.map(oneLine)],
     plan: { ...(input.draft.planNote.trim() ? { note: oneLine(input.draft.planNote) } : {}), sessions },
     parts,
   };
   return validateMap(map, input.slug).map;
+}
+
+/**
+ * A map from a draft made from files. A draft names files and pages loosely (a name without its ending, a range a
+ * page too long), so each is held to a file that is there and to pages it has; a chapter in a file that is not
+ * there is a draft that cannot be used.
+ */
+export function assembleFromFiles(input: { slug: string; title: string; files: { file: string; pages: number }[]; draft: SourceDraft; digest: boolean; on: string }): BookMap {
+  const loose = (name: string) => name.normalize("NFC").toLowerCase().replace(/\.pdf$/, "").trim();
+  const where = new Map<string, Pages>();
+  let last = 0;
+  const chapters = input.draft.chapters.map((chapter) => {
+    const file = input.files.find((f) => f.file === chapter.file) ?? input.files.find((f) => loose(f.file) === loose(chapter.file)) ?? (input.files.length === 1 ? input.files[0] : undefined);
+    if (!file) throw new MapError(`the draft puts a chapter in "${chapter.file}", which is not one of the files`);
+    const number = Math.max(chapter.number, last + 1);
+    last = number;
+    for (const c of chapter.concepts) {
+      const from = Math.min(Math.max(1, Math.min(c.from, c.to)), file.pages), to = Math.min(Math.max(c.from, c.to), file.pages);
+      // The first of two concepts with one slug keeps its pages; the second is renamed by assembleMap and has none.
+      if (!where.has(c.slug)) where.set(c.slug, { file: file.file, from, to });
+    }
+    return { number, title: chapter.title, concepts: chapter.concepts.map(({ from: _from, to: _to, ...c }) => c) };
+  });
+  const total = input.files.reduce((n, f) => n + f.pages, 0);
+  const files = tr(`PDF 자료 ${input.files.length}개`, `${input.files.length} PDF file${input.files.length === 1 ? "" : "s"}`);
+  return assembleMap({
+    // Files that do not say who wrote them are named for what they are, where a book has its author.
+    slug: input.slug, title: input.title, author: input.draft.author || files,
+    edition: tr(`${files}, ${total}쪽 (${input.on}에 올림)`, `${files}, ${total} page${total === 1 ? "" : "s"} (uploaded ${input.on})`),
+    basis: tr(`학습자가 올린 PDF 자료의 글에서 작성했다${input.digest ? "(자료가 길어 쪽마다 첫 부분만 보고 나눴다)" : ""}. 수업은 개념마다 적힌 쪽을 튜터가 읽고 쓴다.`, `Written from the text of the PDF material the learner uploaded${input.digest ? " (the material is long, so it was split by the first part of each page)" : ""}. For each lesson the tutor reads the pages named for the concept.`),
+    parts: [{ title: null, chapters: chapters.map(({ number, title }) => ({ number, title })) }],
+    draft: { chapters: chapters.map(({ number, concepts }) => ({ number, concepts })), sessions: input.draft.sessions, planNote: input.draft.planNote, notes: input.draft.notes },
+    sources: input.files, where,
+  });
 }
 
 export const bookExists = (places: Places, slug: string) => existsSync(join(places.studyHome, "books", slug));

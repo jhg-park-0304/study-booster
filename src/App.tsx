@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { agreeOnLanguage } from "./app/language.ts";
 import { elapsed, PHASES, useJobs, type Job } from "./app/jobs.ts";
 import { useRoute, type Route } from "./app/route.ts";
+import { Side, type Entry } from "./app/Side.tsx";
 import { NewBook } from "./books/NewBook.tsx";
 import { Home } from "./home/Home.tsx";
+import { tr } from "./lang.ts";
 import { checkReferences, type Issue } from "./lesson/refs.ts";
 import { lesson as lessonSchema, type Lesson } from "./lesson/schema.ts";
 import { LessonView } from "./lesson/view/LessonView.tsx";
-import { MapView } from "./map/view/MapView.tsx";
+import { MapView, type MapData } from "./map/view/MapView.tsx";
 import { Review } from "./review/view/Review.tsx";
 import type { Home as HomeData } from "./server/home.ts";
 import { Settings } from "./settings/Settings.tsx";
 import { appStatus, get, post, tutorFor } from "./tutor/client.ts";
-import type { Reached, Status } from "./tutor/protocol.ts";
+import type { Status } from "./tutor/protocol.ts";
 import { loadSaved, openSession, type Session } from "./tutor/session.ts";
 import { TutorPane, type Where } from "./tutor/TutorPane.tsx";
 
-type Entry = { path: string; title: string; chapter?: string; group: string; reached?: Reached };
 type Loaded = { state: "loading" } | { state: "ready"; lesson: Lesson; session: Session; leftAt: string | null } | { state: "invalid"; issues: Issue[] };
 
 /** Width of the docked list. The same number as --side-w in styles.css. */
@@ -36,9 +38,9 @@ const useWindowAtLeast = (width: number) => useSyncExternalStore(onResize, () =>
 /** Reads a lesson file and holds it to the same checks as scripts/check-lesson.ts. */
 async function load(path: string): Promise<{ state: "ready"; lesson: Lesson } | Extract<Loaded, { state: "invalid" }>> {
   const response = await fetch(`/lessons/${path}/lesson.json`);
-  if (!response.ok) return { state: "invalid", issues: [{ path: "", message: `파일을 읽지 못했습니다 (${response.status})` }] };
+  if (!response.ok) return { state: "invalid", issues: [{ path: "", message: tr(`파일을 읽지 못했습니다 (${response.status})`, `Could not read the file (${response.status})`) }] };
   let data: unknown;
-  try { data = await response.json(); } catch (e) { return { state: "invalid", issues: [{ path: "", message: `JSON이 아닙니다: ${(e as Error).message}` }] }; }
+  try { data = await response.json(); } catch (e) { return { state: "invalid", issues: [{ path: "", message: tr(`JSON이 아닙니다: ${(e as Error).message}`, `Not JSON: ${(e as Error).message}`) }] }; }
   const parsed = lessonSchema.safeParse(data);
   if (!parsed.success) return { state: "invalid", issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) };
   // Whether a sandbox file exists is found out when the block fetches it.
@@ -51,14 +53,6 @@ const icon = (children: ReactNode) => (
 );
 const TutorIcon = () => icon(<path d="M10 3.25c-4 0-7 2.6-7 5.9 0 1.9 1 3.5 2.6 4.6l-.5 3 3.2-1.9c.55.1 1.1.15 1.7.15 4 0 7-2.6 7-5.85s-3-5.9-7-5.9z" />);
 const ListIcon = () => icon(<><rect x="2.25" y="3.75" width="15.5" height="12.5" rx="3" /><path d="M7.5 3.75v12.5" /></>);
-const TodayIcon = () => icon(<><rect x="3" y="4.25" width="14" height="12.5" rx="3" /><path d="M3 8.25h14M7 2.75v3M13 2.75v3" /></>);
-const CardsIcon = () => icon(<><rect x="5.25" y="6.25" width="11.5" height="9.5" rx="2.5" /><path d="M3.25 12.5v-6a2.5 2.5 0 0 1 2.5-2.5h8" /></>);
-const MapIcon = () => icon(<><circle cx="5" cy="5.5" r="1.75" /><circle cx="5" cy="14.5" r="1.75" /><circle cx="15" cy="10" r="1.75" /><path d="M6.75 5.5h3.5a3 3 0 0 1 3 3M6.75 14.5h3.5a3 3 0 0 0 3-3" /></>);
-const PlusIcon = () => icon(<path d="M10 4.5v11M4.5 10h11" />);
-const GearIcon = () => icon(<><circle cx="10" cy="10" r="2.5" /><path d="M10 2.75v2M10 15.25v2M2.75 10h2M15.25 10h2M4.9 4.9l1.4 1.4M13.7 13.7l1.4 1.4M4.9 15.1l1.4-1.4M13.7 6.3l1.4-1.4" /></>);
-const DoneIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7.4l2.7 2.7L11 4.4" /></svg>
-);
 
 /**
  * The window: the list of places (today, review, each book's map and lessons), a toolbar, the screen in view,
@@ -69,10 +63,11 @@ export function App() {
   const path = route.view === "lesson" ? route.path : null;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [home, setHome] = useState<HomeData | null>(null);
+  const [trees, setTrees] = useState<Record<string, MapData>>({});
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   // What the server can do. A lesson waits for the answer, because it decides whether the lesson opens where it was left.
   const [status, setStatus] = useState<Status | null>(null);
-  useEffect(() => { appStatus().then(setStatus); }, []);
+  useEffect(() => { appStatus().then((s) => { setStatus(s); void agreeOnLanguage(s); }); }, []);
   const engine = status?.engine ?? "off";
   // By value: the answer may arrive more than once, and a lesson that is open must not be read again for it.
   const ready = status !== null;
@@ -83,16 +78,19 @@ export function App() {
   const [unsaved, setUnsaved] = useState(false);
   const tutor = useMemo(() => (engine === "on" && path && /^(examples|books)\//.test(path) ? tutorFor(path) : null), [engine, path]);
 
-  /** Reads again what the list and the home screen show: the lessons there are, and what is due and under way. */
+  /** Reads again what the list and the home screen show: the lessons there are, what is due and under way, and each book's map. */
   const refresh = useCallback(() => {
     fetch("/lessons/index.json").then((r) => r.json()).then(setEntries, () => {});
-    get<HomeData>("/api/home").then(setHome, () => {});
+    get<HomeData>("/api/home").then(async (next) => {
+      setHome(next);
+      const maps = await Promise.all(next.books.map((b) => get<MapData>(`/api/map?book=${encodeURIComponent(b.slug)}`).then((map) => [b.slug, map] as const, () => null)));
+      setTrees(Object.fromEntries(maps.filter((m) => m !== null)));
+    }, () => {});
   }, []);
   const jobs = useJobs(refresh);
-  // Each screen outside a lesson starts from what is true now: a lesson finished or a card reviewed changes the others.
+  // Each screen starts from what is true now: a lesson finished or a card reviewed changes the others, and the list beside them.
   const place = route.view === "lesson" ? "lesson" : route.view === "map" ? `map/${route.book}` : route.view;
-  useEffect(() => { if (place !== "lesson") refresh(); }, [place, refresh]);
-  useEffect(() => { if (place === "lesson") fetch("/lessons/index.json").then((r) => r.json()).then(setEntries, () => {}); }, [place]);
+  useEffect(() => { refresh(); }, [place, refresh]);
 
   // A lesson that finished being written while the window was on something else is announced in the toolbar.
   const watched = useRef<string | null>(null);
@@ -105,7 +103,7 @@ export function App() {
     if (ended.state === "cancelled") return;
     setWritten(ended);
     if (document.visibilityState === "hidden" && "Notification" in window && Notification.permission === "granted") {
-      new Notification("Study Booster", { body: ended.state === "done" ? `‘${ended.title}’ 수업이 준비됐습니다.` : `‘${ended.title}’ 수업을 만들지 못했습니다.` });
+      new Notification("Study Booster", { body: ended.state === "done" ? tr(`‘${ended.title}’ 수업이 준비됐습니다.`, `The lesson ‘${ended.title}’ is ready.`) : tr(`‘${ended.title}’ 수업을 만들지 못했습니다.`, `Could not create the lesson ‘${ended.title}’.`) });
     }
   }, [jobs.running, jobs.list]);
   useEffect(() => { if (written && path === `books/${written.book}/${written.concept}`) setWritten(null); }, [written, path]);
@@ -162,14 +160,23 @@ export function App() {
         onSaved: (ok) => setUnsaved(!ok),
       });
       setLoaded({ state: "ready", lesson: result.lesson, session, leftAt: saved.updatedAt });
-      if (saving && path.startsWith("books/")) post("/api/opened", { lesson: path }).catch(() => {});
+      // Opened means seen: a window in the background that reads the lesson again says so only once it is looked at.
+      if (saving && path.startsWith("books/")) {
+        if (document.visibilityState === "visible") post("/api/opened", { lesson: path }).catch(() => {});
+        else document.addEventListener("visibilitychange", onSeen);
+      }
     });
+    const onSeen = () => {
+      if (document.visibilityState !== "visible") return;
+      document.removeEventListener("visibilitychange", onSeen);
+      post("/api/opened", { lesson: path }).catch(() => {});
+    };
     // What is not saved yet goes out when the window is hidden or closed, and when another screen is opened.
     const flush = () => session?.flush();
     addEventListener("pagehide", flush);
     const onHidden = () => { if (document.visibilityState === "hidden") flush(); };
     document.addEventListener("visibilitychange", onHidden);
-    return () => { live = false; flush(); removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onHidden); };
+    return () => { live = false; flush(); removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onHidden); document.removeEventListener("visibilitychange", onSeen); };
   }, [path, ready, keeping, run]);
   const session = path && loaded.state === "ready" ? loaded.session : null;
   const restart = useCallback(async () => {
@@ -189,103 +196,50 @@ export function App() {
     }
     return [...known.values()];
   }, [home, entries]);
-  const examples = entries.filter((e) => e.path.startsWith("examples/"));
   const current = entries.find((e) => e.path === path);
-  // Two lessons can carry the same title (a regenerated one, an example), so the folder name tells them apart.
-  const repeated = new Set(entries.filter((e, i) => entries.some((o, k) => k !== i && o.title === e.title)).map((e) => e.path));
   const overlay = listOpen && !dockable;
   const tutorOver = tutorOpen && !tutorDocked;
   const to = (next: Route) => { go(next); setDrawer(false); };
-  const here = route.view === "home" ? "오늘" : route.view === "review" ? "복습" : route.view === "new-book" ? "책 추가" : route.view === "settings" ? "설정"
-    : route.view === "map" ? (books.find((b) => b.slug === route.book)?.title ?? "개념 지도") : (current?.group ?? "Study Booster");
-
-  const lessonRow = (e: Entry) => (
-    <li key={e.path}>
-      <button type="button" aria-current={e.path === path ? "page" : undefined} onClick={() => to({ view: "lesson", path: e.path })}>
-        {e.chapter && <span className="ch">{e.chapter}</span>}
-        <span className="name">{e.title}{repeated.has(e.path) && <small>{e.path.split("/").at(-1)}</small>}</span>
-        {e.reached && (e.reached.finished
-          ? <span className="reach done"><DoneIcon /><span className="sr">마친 수업</span></span>
-          : <span className="reach"><span className="sr">진행 </span>{e.reached.at}/{e.reached.of}</span>)}
-      </button>
-    </li>
-  );
-  const placeRow = (label: string, glyph: ReactNode, target: Route, on: boolean, extra?: ReactNode) => (
-    <li>
-      <button type="button" className="place" aria-current={on ? "page" : undefined} onClick={() => to(target)}>
-        <span className="glyph">{glyph}</span><span className="name">{label}</span>{extra}
-      </button>
-    </li>
-  );
+  const here = route.view === "home" ? tr("오늘", "Today") : route.view === "review" ? tr("복습", "Review") : route.view === "new-book" ? tr("책 추가", "Add book") : route.view === "settings" ? tr("설정", "Settings")
+    : route.view === "map" ? (books.find((b) => b.slug === route.book)?.title ?? tr("개념 지도", "Concept map")) : (current?.group ?? "Study Booster");
 
   return (
     <div className={["app", docked && "docked", tutorDocked && "tutored"].filter(Boolean).join(" ")}>
-      {listOpen && (
-        <nav className="side" id="lesson-list" aria-label="목록" ref={list}>
-          <p className="brand">Study Booster</p>
-          <ul className="files">
-            {placeRow("오늘", <TodayIcon />, { view: "home" }, route.view === "home")}
-            {placeRow("복습", <CardsIcon />, { view: "review" }, route.view === "review",
-              home && home.due.count > 0 ? <span className="reach due"><span className="sr">오늘 복습할 카드 </span>{home.due.count}</span> : undefined)}
-          </ul>
-          {books.map((book) => (
-            <section key={book.slug}>
-              <h2>{book.title}</h2>
-              <ul className="files">
-                {placeRow("개념 지도", <MapIcon />, { view: "map", book: book.slug }, route.view === "map" && route.book === book.slug,
-                  book.studied ? <span className="reach"><span className="sr">마친 개념 </span>{book.done}/{book.studied}</span> : undefined)}
-                {entries.filter((e) => e.path.startsWith(`books/${book.slug}/`)).map(lessonRow)}
-              </ul>
-            </section>
-          ))}
-          {examples.length > 0 && (
-            <section>
-              <h2>예시</h2>
-              <ul className="files">{examples.map(lessonRow)}</ul>
-            </section>
-          )}
-          <section>
-            <ul className="files">
-              {placeRow("책 추가", <PlusIcon />, { view: "new-book" }, route.view === "new-book")}
-              {placeRow("설정", <GearIcon />, { view: "settings" }, route.view === "settings")}
-            </ul>
-          </section>
-        </nav>
-      )}
-      {overlay && <button type="button" className="scrim" aria-label="목록 닫기" onClick={() => setDrawer(false)} />}
-      {tutorOver && <button type="button" className="scrim" aria-label="튜터 닫기" onClick={() => setTutorOpen(false)} />}
+      {listOpen && <Side route={route} to={to} home={home} entries={entries} books={books} trees={trees} jobs={jobs} list={list} />}
+      {overlay && <button type="button" className="scrim" aria-label={tr("목록 닫기", "Close sidebar")} onClick={() => setDrawer(false)} />}
+      {tutorOver && <button type="button" className="scrim" aria-label={tr("튜터 닫기", "Close tutor")} onClick={() => setTutorOpen(false)} />}
       <div className="frame">
         <header className="bar">
           <button type="button" className="tool" ref={toggle} aria-controls="lesson-list" aria-expanded={listOpen}
-            aria-label={listOpen ? "목록 숨기기" : "목록 보이기"} title={`${listOpen ? "목록 숨기기" : "목록 보이기"} (⌘B)`}
+            aria-label={listOpen ? tr("목록 숨기기", "Hide sidebar") : tr("목록 보이기", "Show sidebar")} title={`${listOpen ? tr("목록 숨기기", "Hide sidebar") : tr("목록 보이기", "Show sidebar")} (⌘B)`}
             onClick={() => setList(!listOpen)}>
             <ListIcon />
           </button>
           <p className="where">{here}</p>
           <div className="notes">
-            {unsaved && path && <p className="unsaved" role="status">진행 상태를 저장하지 못했습니다</p>}
+            {unsaved && path && <p className="unsaved" role="status">{tr("진행 상태를 저장하지 못했습니다", "Could not save your progress")}</p>}
             {jobs.running && (
-              <button type="button" className="jobnote" title="수업을 쓰고 있습니다. 누르면 이 책의 지도로 갑니다" onClick={() => to({ view: "map", book: jobs.running!.book })}>
+              <button type="button" className="jobnote" title={tr("수업을 쓰고 있습니다. 누르면 이 책의 지도로 갑니다", "Writing the lesson. Click to go to this book's map")} onClick={() => to({ view: "map", book: jobs.running!.book })}>
                 <span className="dots3" aria-hidden="true"><i /><i /><i /></span>
                 <span>‘{jobs.running.title}’ · {PHASES[jobs.running.phase]} · {elapsed(jobs.running)}</span>
               </button>
             )}
             {!jobs.running && written && (
               written.state === "done"
-                ? <button type="button" className="jobnote ready" onClick={() => { to({ view: "lesson", path: `books/${written.book}/${written.concept}` }); setWritten(null); }}><span>‘{written.title}’ 수업이 준비됐습니다 · 열기</span></button>
-                : <button type="button" className="jobnote failed" onClick={() => { to({ view: "map", book: written.book }); setWritten(null); }}><span>‘{written.title}’ 수업을 만들지 못했습니다</span></button>
+                ? <button type="button" className="jobnote ready" onClick={() => { to({ view: "lesson", path: `books/${written.book}/${written.concept}` }); setWritten(null); }}><span>{tr(`‘${written.title}’ 수업이 준비됐습니다 · 열기`, `The lesson ‘${written.title}’ is ready · Open`)}</span></button>
+                : <button type="button" className="jobnote failed" onClick={() => { to({ view: "map", book: written.book }); setWritten(null); }}><span>{tr(`‘${written.title}’ 수업을 만들지 못했습니다`, `Could not create the lesson ‘${written.title}’`)}</span></button>
             )}
           </div>
           {engine !== "off" && path && (
             <button type="button" className="tool named" ref={tutorToggle} aria-controls="tutor-pane" aria-expanded={tutorOpen}
-              title={`${tutorOpen ? "튜터 닫기" : "튜터에게 묻기"} (⌘J)`} onClick={() => setTutorOpen(!tutorOpen)}>
-              <TutorIcon /><span>튜터</span>
+              title={`${tutorOpen ? tr("튜터 닫기", "Close tutor") : tr("튜터에게 묻기", "Ask the tutor")} (⌘J)`} onClick={() => setTutorOpen(!tutorOpen)}>
+              <TutorIcon /><span>{tr("튜터", "Tutor")}</span>
             </button>
           )}
         </header>
         {route.view === "home" && <Home home={home} jobs={jobs} go={to} refresh={refresh} status={status} />}
         {route.view === "review" && <Review tutor={engine === "on"} saving={keeping} ready={ready} go={to} onChanged={refresh} />}
-        {route.view === "map" && <MapView key={route.book} book={route.book} jobs={jobs} tutor={engine === "on"} saving={keeping} go={to} onChanged={refresh} />}
+        {route.view === "map" && <MapView key={route.book} book={route.book} aim={route.concept} jobs={jobs} tutor={engine === "on"} saving={keeping} go={to} onChanged={refresh} />}
         {route.view === "new-book" && <NewBook status={status} go={to} onCreated={refresh} />}
         {route.view === "settings" && <Settings status={status} onChanged={refresh} />}
         {path && loaded.state === "ready" && (
@@ -294,8 +248,8 @@ export function App() {
         )}
         {path && loaded.state === "invalid" && (
           <div className="problems" role="alert">
-            <b>이 수업 파일은 규격에 맞지 않아 열 수 없습니다.</b>
-            <ul>{loaded.issues.map((i, k) => <li key={k}><code>{i.path || "(파일)"}</code> {i.message}</li>)}</ul>
+            <b>{tr("이 수업 파일은 규격에 맞지 않아 열 수 없습니다.", "This lesson file does not match the format and cannot be opened.")}</b>
+            <ul>{loaded.issues.map((i, k) => <li key={k}><code>{i.path || tr("(파일)", "(file)")}</code> {i.message}</li>)}</ul>
           </div>
         )}
       </div>

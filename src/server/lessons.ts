@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { checkReferences } from "../lesson/refs.ts";
 import { lesson as lessonSchema, type Lesson } from "../lesson/schema.ts";
+import { tr } from "../lang.ts";
 
 /** `appRoot` is this repository; `studyHome` is the learner's own folder (profile, books, records). */
 export type Places = { appRoot: string; studyHome: string };
@@ -41,7 +42,7 @@ export function lessonIndex(places: Places): Entry[] {
   return [
     ...dirs(books).flatMap((book) =>
       dirs(join(books, book, "lessons")).flatMap((c) => describe(`books/${book}/${c}`, join(books, book, "lessons", c), bookTitle(places, book))).sort(byChapter)),
-    ...dirs(join(places.appRoot, "examples")).flatMap((c) => describe(`examples/${c}`, join(places.appRoot, "examples", c), "예시")),
+    ...dirs(join(places.appRoot, "examples")).flatMap((c) => describe(`examples/${c}`, join(places.appRoot, "examples", c), tr("예시", "Examples"))),
   ];
 }
 

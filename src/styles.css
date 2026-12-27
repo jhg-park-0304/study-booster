@@ -95,6 +95,41 @@ body { margin: 0; }
 .files .reach.due { min-width: 22px; padding: 0 7px; border-radius: 999px; text-align: center; font-weight: 600; background: var(--pri); color: var(--prifg); }
 .files small { display: block; font-size: 12px; font-weight: 400; color: var(--mutfg); word-break: break-all; }
 
+/* A book as a tree, as in a file browser: the book, its chapters, each chapter's concepts. The rows stand closer
+   than the places above them, because there are many; on a touch screen they get the full height back. */
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.tree ul { margin-top: 1px; }
+.tree button { width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px; align-items: start; text-align: left;
+  background: transparent; border: 0; border-radius: 8px; padding: 6px 8px; min-height: 32px; font-size: 14px; line-height: 20px; cursor: pointer; transition: background .15s ease-out; }
+.tree .l0 { padding-block: 8px; font-size: 15px; font-weight: 600; }
+.tree .l1 { padding-left: 22px; }
+.tree .l2 { padding-left: 44px; }
+.tree button:hover { background: var(--mut); }
+.tree button[aria-current] { background: var(--mut); color: var(--pritx); font-weight: 600; }
+/* A branch that is shut while the place in view is inside it says so. */
+.tree .within .name { color: var(--pritx); }
+.tree .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* A chapter's number stands apart, so a title that runs to a second line stays under its first. */
+.tree .numbered { display: flex; gap: 6px; min-width: 0; }
+.tree .num { flex: none; color: var(--mutfg); font-variant-numeric: tabular-nums; }
+.tree .chev { color: var(--mutfg); transition: transform .2s var(--ease); }
+.tree [aria-expanded="true"] > .chev { transform: rotate(90deg); }
+.tree .glyph { height: 20px; display: grid; place-items: center; color: var(--mutfg); }
+.tree .reach { font-size: 12px; line-height: 20px; font-weight: 400; color: var(--mutfg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tree small { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--mutfg); }
+/* A concept with no lesson yet stands back: choosing it goes to the map, not to a lesson. */
+.tree .bare { color: var(--mutfg); }
+.tree button[aria-current] :is(.num, .glyph, .reach, small) { color: inherit; }
+.tree button[aria-current].bare { color: var(--pritx); }
+/* The mark before a concept: finished, under way, a lesson ready, no lesson yet, not studied. */
+.tmark { width: 16px; height: 20px; display: grid; place-items: center; color: var(--mutfg); }
+.tmark i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--bd); }
+.tmark.ready i { box-shadow: inset 0 0 0 1.5px var(--pri); }
+.tmark.doing i { box-shadow: inset 0 0 0 1.5px var(--pri); background: linear-gradient(90deg, var(--pri) 50%, transparent 50%); }
+.tmark.done { color: var(--ok); }
+.tmark.off i { width: 7px; height: 1.5px; border-radius: 1px; box-shadow: none; background: var(--bd); }
+@media (pointer: coarse) { .tree button { min-height: 44px; padding-block: 12px; } }
+
 /* the window's toolbar */
 .frame { min-width: 0; min-height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(1100px 520px at 50% -8%, var(--glow), transparent 70%) no-repeat; }
 .bar { position: sticky; top: 0; z-index: 20; flex: none; height: var(--bar-h); display: flex; align-items: center; gap: 6px; padding: 0 16px 0 8px;
@@ -155,17 +190,31 @@ body { margin: 0; }
   flex: 1; min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .main.wide { --pad: clamp(32px, var(--avail) * .032, 52px); --read-w: min(720px, var(--avail) * .44); --stage-w: min(880px, var(--avail) - var(--read-w) - 48px); }
 
-/* The heading is as wide as the sheet at its widest, so the two share their edges when the stage is open. */
-.head { width: min(100% - 48px, var(--read-w) + var(--stage-w) - 16px); margin: 0 auto; padding: 20px 0 22px;
-  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
-.head h1 { grid-area: 1 / 1; }
-.crumb { grid-area: 1 / 2; display: flex; align-items: center; gap: 8px; margin: 0 !important; font-size: 15px; line-height: 1.4; color: var(--mutfg); }
-.stages, .proto { grid-column: 1 / -1; }
+/* The heading is as wide as the sheet at its widest, so the two share their edges when the stage is open.
+   The title and what stands beside it share a line while both fit; when they do not, the rest goes under the title whole. */
+.head { width: min(100% - 48px, var(--read-w) + var(--stage-w) - 16px); margin: 0 auto; padding: 20px 0 22px; container-type: inline-size;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.head h1 { order: 0; min-width: 0; }
+.crumb { order: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0 !important; font-size: 15px; line-height: 1.4; color: var(--mutfg); white-space: nowrap; }
+.crumb > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.stages, .proto { order: 2; flex: none; width: 100%; }
 .crumb b { color: var(--fg); font-weight: 600; }
 .depth { font-size: 12px; background: var(--sheet); box-shadow: 0 0 0 .5px var(--bd); border-radius: 999px; padding: 0 9px; line-height: 22px; }
-.head h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.02em; margin: 0 0 14px; }
-.stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
-.stages li { display: grid; gap: 8px; min-width: 0; }
+.head h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+/* Nine columns of one width while each has room for the longest name. With less room each column is as wide as its own name,
+   and with too little for the names at all, the numbers stand alone. A name is never cut short. */
+.stages { list-style: none; margin: 14px 0 0; padding: 0; display: flex; gap: 6px; }
+.stages li { flex: 1 1 0; display: grid; gap: 8px; min-width: 0; }
+@container (max-width: 989px) { .stages { gap: 4px; } .stages li { flex: 1 1 auto; } }
+@container (max-width: 739px) {
+  .stages { gap: 6px; } .stages li { flex: 1 1 0; }
+  .stages .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* The English names are longer than the Korean ones, so they give way to the numbers a little sooner. */
+@container (max-width: 819px) {
+  :lang(en) .stages { gap: 6px; } :lang(en) .stages li { flex: 1 1 0; }
+  :lang(en) .stages .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .stages .track { height: 4px; border-radius: 2px; background: var(--mut2); overflow: hidden; }
 .stages .fill { display: block; height: 100%; background: var(--pri); transform-origin: left; transition: transform .35s var(--ease); }
 .stages .done .fill { opacity: .5; }
@@ -374,7 +423,6 @@ body { margin: 0; }
 @keyframes flow-fade { from { opacity: 0; } }
 
 /* ---- Screens outside a lesson. They share the lesson's frame: a heading, then one sheet. ---- */
-.page .head h1 { margin-bottom: 0; }
 .page .lesson.fit { min-height: 0; }
 .page .col { padding-bottom: 40px; }
 .page .step:has(> .foot) > .col { padding-bottom: 28px; }
@@ -408,6 +456,8 @@ body { margin: 0; }
 .making { max-width: 280px; display: grid; gap: 8px; justify-items: end; text-align: right; font-size: 13px; line-height: 1.5; color: var(--mutfg); }
 .making p { margin: 0 !important; display: flex; align-items: center; gap: 8px; }
 .making.compact { display: flex; align-items: center; gap: 2px; white-space: nowrap; }
+/* A lesson the app will write by itself, in a row of the map. */
+.queued { font-size: 13px; line-height: 1.5; color: var(--mutfg); white-space: nowrap; }
 
 /* forms: the first run, adding a book, settings */
 .form { display: grid; gap: 16px; }
@@ -423,6 +473,22 @@ body { margin: 0; }
 .ff textarea.toc { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; line-height: 1.8; white-space: pre; overflow-x: auto; }
 .ff :is(input, textarea):read-only { opacity: .6; }
 .formfail { margin: 0 !important; font-size: 15px; line-height: 1.5; color: var(--bad); }
+/* Files to study from: a place to drop them or to press, then the files in the order they will be read. */
+.drop { width: 100%; display: grid; gap: 2px; justify-items: center; text-align: center; padding: 22px 16px; border-radius: 14px; background: var(--cell); box-shadow: inset 0 0 0 1px var(--bd); cursor: pointer; transition: background .15s ease-out, box-shadow .15s ease-out; }
+.drop b { font-size: 16px; font-weight: 600; color: var(--pritx); }
+.drop span { font-size: 13px; line-height: 1.5; color: var(--mutfg); }
+.drop:hover, .drop.over { background: var(--mut); }
+.drop.over { box-shadow: inset 0 0 0 2px var(--pri); }
+.drop:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
+.drop[aria-disabled] { opacity: .6; cursor: default; }
+.filelist { list-style: none; width: 100%; margin: 4px 0 0; padding: 0; }
+.filelist li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 44px; align-items: center; gap: 8px; min-height: 44px; border-top: .5px solid var(--bd); font-size: 15px; line-height: 1.4; }
+.filelist li:first-child { border-top: 0; }
+.filelist .fnum { font-size: 13px; color: var(--mutfg); font-variant-numeric: tabular-nums; text-align: right; }
+.filelist .fname { min-width: 0; overflow-wrap: anywhere; padding: 8px 0; }
+.filelist .fsize { font-size: 13px; color: var(--mutfg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.form .seg { justify-self: start; }
+.seg button:disabled { cursor: default; }
 .setup { margin-bottom: 28px; padding: 22px; border-radius: 22px; background: var(--well); }
 .setup :is(input, textarea) { background: var(--sheet); }
 
@@ -447,6 +513,9 @@ body { margin: 0; }
 .clist { list-style: none; margin: 0; padding: 0; }
 .crow { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 0; border-top: .5px solid var(--bd); }
 .crow:first-child { border-top: 0; }
+/* The concept chosen in the list. */
+.crow.aimed { margin-inline: -12px; padding-inline: 12px; border-radius: 12px; border-top-color: transparent; background: var(--mut); }
+.crow.aimed + .crow { border-top-color: transparent; }
 .cmark { width: 22px; height: 26px; display: grid; place-items: center; color: var(--mutfg); }
 .cmark i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--bd); }
 .cmark.doing i { box-shadow: inset 0 0 0 1.5px var(--pri); background: linear-gradient(90deg, var(--pri) 50%, transparent 50%); }
@@ -505,14 +574,12 @@ body { margin: 0; }
 .problems { align-self: start; margin: 40px 32px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--bad); border-radius: 14px; padding: 16px; overflow: auto; font-size: 15px; }
 .problems li { font-size: 13px; margin-bottom: 4px; }
 
-/* A narrow window has no room for the names of the stages. */
-@media (max-width: 900px) { .stages .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 /* On a phone the sheet is the window. */
 @media (max-width: 640px) {
   .main { --pad: 16px; --read-w: var(--avail); }
-  .head { width: calc(100% - 32px); padding: 16px 0 18px; grid-template-columns: minmax(0, 1fr); }
-  .head h1 { grid-area: 2 / 1; } .crumb { grid-area: 1 / 1; }
-  .head h1 { font-size: 20px; line-height: 26px; margin-bottom: 14px; }
+  .head { width: calc(100% - 32px); padding: 16px 0 18px; }
+  .head h1, .crumb { flex: none; width: 100%; } .crumb { order: -1; white-space: normal; }
+  .head h1 { font-size: 20px; line-height: 26px; }
   .deck { padding: 0; }
   .lesson { border-radius: 22px 22px 0 0; min-height: 100%; }
   .col { padding-top: 24px; }
@@ -523,7 +590,6 @@ body { margin: 0; }
   .foot { border-radius: 0; padding: 10px 16px 12px; box-shadow: 0 -.5px 0 var(--bd); }
   .dots { display: none; }
   .ctl { grid-template-columns: 1fr 64px; } .ctl label { grid-column: 1 / -1; }
-  .page .head h1 { margin-bottom: 0; }
   .hrow { grid-template-columns: minmax(0, 1fr); }
   .hrow > .btn { justify-self: start; }
   .hbig b { font-size: 44px; }

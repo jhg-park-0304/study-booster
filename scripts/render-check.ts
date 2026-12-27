@@ -74,7 +74,8 @@ export async function renderCheck(lessonFile: string, lesson: Lesson, shots?: st
     for (const width of WIDTHS) {
       // Motion is off so figures are measured in their finished state.
       // The viewport is tall so a whole screen fits without scrolling inside the lesson card.
-      const context = await browser.newContext({ viewport: { width, height: 2200 }, reducedMotion: "reduce" });
+      // The screen's own words (buttons, labels) are drawn in the language the lesson is written in.
+      const context = await browser.newContext({ viewport: { width, height: 2200 }, reducedMotion: "reduce", locale: /[가-힣]/.test(JSON.stringify(lesson.steps)) ? "ko-KR" : "en-US" });
       const page = await context.newPage();
       const inSandbox = (frame: Frame | null) => frame !== null && frame !== page.mainFrame();
       page.on("pageerror", (e) => add(`script error: ${e.message}`));

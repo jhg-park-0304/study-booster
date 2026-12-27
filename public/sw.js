@@ -1,7 +1,7 @@
 // Study Booster is a window onto a server on this machine. When that server is not running, a window opened from
 // the app icon would show the browser's error page; this keeps one page to show in its place, which says how to
 // start the server. Nothing else is cached: lessons and the tutor always come from the server.
-const CACHE = "study-booster-offline-1";
+const CACHE = "study-booster-offline-2";
 const PAGE = "/offline.html";
 
 self.addEventListener("install", (event) => {

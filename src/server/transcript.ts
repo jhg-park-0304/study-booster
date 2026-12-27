@@ -1,7 +1,7 @@
 /** A finished lesson as text: each question in order, with what the learner did at every try. The record is written from this. */
 import { firstTry, isQuestionBlock, numericMark, type Answer, type LessonState } from "../lesson/progress.ts";
 import type { Block, Lesson } from "../lesson/schema.ts";
-import { STAGES } from "./screen.ts";
+import { stages } from "./screen.ts";
 
 type Question = Extract<Block, { type: "choice" | "numeric" | "predict" | "free" }>;
 const FIRST = { right: "right on the first try", missed: "not right on the first try", open: "no right answer", none: "not answered" } as const;
@@ -43,7 +43,7 @@ export function transcriptOf(lesson: Lesson, state: LessonState): string {
   for (const step of lesson.steps) {
     const questions = step.blocks.filter(isQuestionBlock);
     if (!questions.length || !visited.has(step.id)) continue;
-    parts.push([`[stage ${step.stage} ${STAGES[step.stage]}] ${step.title}`, ...questions.flatMap((b) => questionLines(b, state.answers[b.id]))].join("\n"));
+    parts.push([`[stage ${step.stage} ${stages()[step.stage]}] ${step.title}`, ...questions.flatMap((b) => questionLines(b, state.answers[b.id]))].join("\n"));
   }
   if (state.asked.length) {
     const title = (id: string) => lesson.steps.find((s) => s.id === id)?.title ?? id;

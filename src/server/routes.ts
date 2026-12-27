@@ -7,23 +7,26 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { z } from "zod";
 import { gradeKnown, knownQuestions, type KnownQuestion } from "../engine/known.ts";
-import { draftMap, outlineBook } from "../engine/outline.ts";
+import { draftFromFiles, draftMap, outlineBook } from "../engine/outline.ts";
 import { moveConcept, orderOf, setDepth } from "../map/edit.ts";
 import { conceptsOf, STUDIED, type BookMap } from "../map/schema.ts";
 import { loadMap, MapError, saveMap, validateMap } from "../map/store.ts";
 import { dueCards, loadCards, storeFile, today } from "../review/cards.ts";
 import {
   bookRequest, cardAnswerRequest, cardRequest, cardSelfRequest, depthRequest, draftRequest, flagRequest, generateRequest, jobRequest, knownAnswerRequest, knownRequest, moveRequest,
-  openedRequest, outlineRequest, profileRequest, type Failure, type KnownOutcome, type Reached,
+  openedRequest, outlineRequest, profileRequest, sourceDraftRequest, type Failure, type KnownOutcome, type Reached,
 } from "../tutor/protocol.ts";
-import { assembleMap, bookExists, createBook, slugFor } from "./books.ts";
+import { assembleFromFiles, assembleMap, bookExists, createBook, slugFor } from "./books.ts";
 import { homeOf } from "./home.ts";
 import { createJobs } from "./jobs.ts";
+import { createPrepare, type Prepare } from "./prepare.ts";
 import { lessonIndex, readLesson, type Places } from "./lessons.ts";
 import { logEvent } from "./log.ts";
 import { readProfile, readSettings, settingsShape, writeProfile, writeSettings } from "./profile.ts";
 import { readProgress } from "./progress.ts";
 import { createReview, dueToday } from "./review.ts";
+import { adopt, forDraft, holds, receive, SourceError, waiting } from "./sources.ts";
+import { tr } from "../lang.ts";
 
 type Kind = Failure["error"]["kind"];
 export type Context = {
@@ -33,8 +36,8 @@ export type Context = {
   isInstalled: () => Promise<boolean>;
   learner: () => string | undefined;
   send: (res: ServerResponse, status: number, body: unknown) => void;
-  fail: (res: ServerResponse, kind: Kind, message: string) => void;
-  refuse: (kind: Kind, message: string) => Error;
+  fail: (res: ServerResponse, kind: Kind, message: string, reason?: string) => void;
+  refuse: (kind: Kind, message: string, reason?: string) => Error;
   act: <S extends z.ZodType>(req: IncomingMessage, res: ServerResponse, needs: "engine" | "saving" | "none", shape: S, run: (input: z.output<S>, signal: AbortSignal) => Promise<unknown>) => Promise<void>;
 };
 
@@ -43,9 +46,14 @@ export function createRoutes(ctx: Context) {
   const review = createReview(places);
   const jobs = createJobs(places);
   const tutor = async () => engineOn && (await ctx.isInstalled());
+  // Writing ahead is the app's own doing, so a check run, a run that saves nothing and STUDY_PREPARE=off all leave it out.
+  const prepare = saving && process.env.STUDY_PREPARE !== "off" ? createPrepare(places, jobs, async () => process.env.STUDY_GENERATE_CMD !== undefined || (await tutor())) : null;
   const hasLesson = (() => { let at = 0, paths = new Set<string>(); return (book: string, concept: string) => { if (Date.now() - at > 2000) { paths = new Set(lessonIndex(places).map((e) => e.path)); at = Date.now(); } return paths.has(`books/${book}/${concept}`); }; })();
   /** Runs a step on a map; a map that would break its rules becomes a refusal the screen can show. */
   const onMap = <T>(run: () => T): T => { try { return run(); } catch (e) { if (e instanceof MapError) throw refuse("bad-request", [e.message, ...e.issues.filter((i) => i.level !== "warning").map((i) => `${i.path}: ${i.message}`)].join("; ")); throw e; } };
+
+  /** Runs a step on waiting files; a set that cannot be used becomes a refusal with its reason. */
+  const onFiles = <T>(run: () => T): T => { try { return run(); } catch (e) { if (e instanceof SourceError) throw refuse("bad-request", e.message, e.reason); throw e; } };
 
   /** When each lesson was last opened, so that one sitting is logged once. */
   const opened = new Map<string, number>();
@@ -93,6 +101,7 @@ export function createRoutes(ctx: Context) {
     if (path === "/api/home" && get) { send(res, 200, { ...homeOf(places, saving), jobs: jobs.list().slice(0, 5) }); return true; }
     if (path === "/api/review" && get) { send(res, 200, dueToday(places, hasLesson)); return true; }
     if (path === "/api/jobs" && get) { send(res, 200, jobs.list()); return true; }
+    if (path === "/api/prepare" && get) { send(res, 200, (prepare?.state() ?? { ahead: 0, waiting: [], pausedUntil: null }) satisfies Prepare); return true; }
     if (path === "/api/profile" && get) { send(res, 200, { text: readProfile(places) }); return true; }
     if (path === "/api/settings" && get) { send(res, 200, readSettings(places)); return true; }
     if (path === "/api/map" && get) {
@@ -100,6 +109,18 @@ export function createRoutes(ctx: Context) {
       if (!/^[a-z][a-z0-9-]*$/.test(book)) { fail(res, "not-found", "no such book"); return true; }
       try { send(res, 200, mapView(book)); }
       catch (e) { if (!(e instanceof MapError)) throw e; fail(res, "not-found", e.message); }
+      return true;
+    }
+
+    // A file to study from comes as the body itself, not as JSON. Only this app's own page can send one: a page
+    // elsewhere would have to ask first to send a PDF, and is turned away before it gets here.
+    if (path === "/api/sources") {
+      if (req.method !== "POST" || !/^application\/pdf\b/.test(req.headers["content-type"] ?? "")) { fail(res, "bad-request", "send a PDF with POST"); return true; }
+      if (!saving) { fail(res, "off", "nothing is saved in this run"); return true; }
+      const id = query.get("id") ?? undefined, name = query.get("name") ?? "";
+      if (!name.trim() || name.length > 300) { fail(res, "bad-request", "name the file"); return true; }
+      try { send(res, 200, await receive(places, req, name, id)); }
+      catch (e) { if (res.destroyed) return true; if (e instanceof SourceError) fail(res, "bad-request", e.message, e.reason); else fail(res, "failed", (e as Error).message); }
       return true;
     }
 
@@ -160,6 +181,7 @@ export function createRoutes(ctx: Context) {
           if (!found || !STUDIED.includes(found.concept.depth)) throw refuse("not-found", "no such concept to study in this book");
           if (hasLesson(book, concept) && !again) throw refuse("bad-request", "this concept already has a lesson");
           if (jobs.running()) throw refuse("busy", "another lesson is being written");
+          prepare?.resume();
           return jobs.start(book, concept, found.concept.title, again);
         });
         return true;
@@ -171,7 +193,7 @@ export function createRoutes(ctx: Context) {
         await act(req, res, "saving", profileRequest, async ({ text }) => { writeProfile(places, text); return { ok: true }; });
         return true;
       case "/api/settings":
-        await act(req, res, "saving", settingsShape, async (settings) => { writeSettings(places, settings); return settings; });
+        await act(req, res, "saving", settingsShape, async (settings) => { writeSettings(places, settings); prepare?.resume(); void prepare?.tick(); return settings; });
         return true;
       case "/api/flag":
         await act(req, res, "saving", flagRequest, async ({ lesson, step, note }) => {
@@ -208,12 +230,33 @@ export function createRoutes(ctx: Context) {
           let slug = slugFor(title);
           for (let n = 2; bookExists(places, slug); n++) slug = `${slugFor(title)}-${n}`;
           const draft = await draftMap({ title, author, edition, parts, learner: ctx.learner(), signal });
-          const basis = source === "tutor" ? "원문 파일 없이 튜터의 지식으로 작성했다. 목차는 학습자가 가진 책과 대조했다." : "목차는 학습자가 입력했고, 개념과 깊이는 원문 파일 없이 튜터의 지식으로 작성했다.";
+          const basis = source === "tutor" ? tr("원문 파일 없이 튜터의 지식으로 작성했다. 목차는 학습자가 가진 책과 대조했다.", "Written from the tutor's knowledge, without the book's text. The table of contents was checked against the learner's copy.") : tr("목차는 학습자가 입력했고, 개념과 깊이는 원문 파일 없이 튜터의 지식으로 작성했다.", "The learner entered the table of contents; the concepts and depths were written from the tutor's knowledge, without the book's text.");
           return { slug, map: onMap(() => assembleMap({ slug, title, author, edition, basis, parts, draft })) satisfies BookMap };
         });
         return true;
+      case "/api/books/draft-from-files":
+        await act(req, res, "engine", sourceDraftRequest, async ({ source, title }, signal) => {
+          const files = onFiles(() => waiting(places, source));
+          const { text, digest } = onFiles(() => forDraft(files));
+          const draft = await draftFromFiles({ title, material: text, digest, learner: ctx.learner(), signal });
+          const named = title || draft.title;
+          // A title with no Latin letters gives no folder name; the first file's name does.
+          let base = slugFor(named);
+          if (base.startsWith("book")) base = slugFor(files[0]!.file.replace(/\.pdf$/, ""));
+          let slug = base;
+          for (let n = 2; bookExists(places, slug); n++) slug = `${base}-${n}`;
+          return { slug, map: onMap(() => assembleFromFiles({ slug, title: named, files: files.map((f) => ({ file: f.file, pages: f.pages.length })), draft, digest, on: today() })) satisfies BookMap };
+        });
+        return true;
       case "/api/books":
-        await act(req, res, "saving", bookRequest, async ({ slug, map }) => ({ slug: onMap(() => createBook(places, map, slug)).book.slug }));
+        await act(req, res, "saving", bookRequest, async ({ slug, map, source }) => {
+          const files = onMap(() => validateMap(map, slug)).map.book.sources?.map((f) => f.file);
+          // A map made from files is kept only with its files: its lessons are written from them.
+          if (files && !(source && holds(places, source, files))) throw refuse("bad-request", "the files this map was made from are no longer waiting", "gone");
+          const made = onMap(() => createBook(places, map, slug));
+          if (files && source) adopt(places, source, slug, files);
+          return { slug: made.book.slug };
+        });
         return true;
     }
     return false;

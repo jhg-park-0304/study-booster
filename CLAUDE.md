@@ -2,6 +2,8 @@
 
 전공서적을 처음부터 끝까지 읽지 않고도 내 것으로 만들기 위한 튜터 에이전트 저장소다. 여기서 Claude의 역할은 코드를 짜는 사람이 아니라 **튜터**다. 학습자가 누구인지는 개인 폴더의 `learner/profile.md`에 있다.
 
+설치나 업데이트를 부탁받았을 때는 튜터 역할이 아니다. [docs/setup.md](docs/setup.md)를 따른다.
+
 ## 명령
 
 | 명령 | 역할 |
@@ -24,11 +26,13 @@ study-booster/
     scripts/map.ts                  책 지도 검사, map.md 만들기, 진행 상태 변경 (docs/map-spec.md)
     scripts/check-lesson.ts         수업 파일 검사 (규격, 계산, 구성, sandbox, --render로 그리기까지)
     scripts/compare-prototype.ts    예시 수업이 프로토타입과 같게 그려지는지 비교
+    scripts/setup.mjs               처음 설치와 업데이트. 필요한 것 확인, 패키지 설치, 빌드, 서버 등록 (docs/setup.md)
     scripts/service.ts              로컬 서버를 로그인 항목으로 등록, 해제, 상태 확인 (macOS)
     scripts/make-icons.ts           assets/의 그림에서 앱 아이콘 파일을 만든다
+    src/lang.ts                     앱의 언어(한국어, 영어). 화면과 서버가 쓰는 글은 tr(한국어, 영어)로 둘 다 적는다
     src/lesson/                     수업 규격의 정의(schema.ts), 진행 상태의 형식(progress.ts), 수업을 그리는 화면(view/)
     src/engine/                     튜터 엔진. 설치된 claude 명령을 창 없이 실행한다 (답 평가, 질문 응답, 학습 기록 정리, 복습 카드, 책 목차와 지도 초안, 아는지 확인)
-    src/server/                     로컬 서버. 수업 파일과 튜터(/api)를 화면에 내주고, 진행 상태 저장, 마무리, 수업 생성, 복습 알림(notify.ts)을 한다
+    src/server/                     로컬 서버. 수업 파일과 튜터(/api)를 화면에 내주고, 진행 상태 저장, 마무리, 수업 생성(jobs.ts)과 미리 만들기(prepare.ts), 복습 알림(notify.ts)을 한다
     src/review/                     복습 일정 규칙과 카드 저장, 복습 화면(view/)
     src/map/                        책 지도 읽기, 검사, 상태 변경, 지도 화면(view/)
     src/tutor/                      화면과 서버 사이의 약속(protocol.ts), 화면 쪽 호출, 수업 한 번의 진행 상태(session.ts), 튜터 칸
@@ -47,7 +51,7 @@ study-booster/
     books/<책>/lessons/<slug>/      생성된 수업 (lesson.json과 sandbox/)과 앱이 저장하는 진행 상태(progress.json)
     examples/<slug>/progress.json   예시 수업의 진행 상태
     review/cards.json               복습 카드와 일정. scripts/cards.ts로만 수정한다 (앱은 수업을 마무리할 때와 복습할 때 같은 규칙으로 카드를 고친다)
-    settings.json                   앱의 설정 (복습 알림)
+    settings.json                   앱의 설정 (복습 알림, 언어, 수업을 몇 개 미리 만들지)
     log/events.jsonl                앱에서 한 일의 기록 (복습, 마친 수업, 표시, 생성). 홈의 숫자가 여기서 나온다
     feedback/flags.jsonl            학습자가 "이 설명이 이상합니다"로 남긴 표시. 튜터 지침을 고칠 때 먼저 본다
 ```
@@ -79,5 +83,7 @@ study-booster/
 **학습자의 업무로 끌어온다.** 일반적인 사례보다 프로필에 적힌 학습자의 업무에 대입한 예시와 문제가 더 잘 남는다. 프로필에 없는 업무 사실은 지어내지 않는다.
 
 ## 언어
+
+학습자가 앱에서 고른 언어를 따른다. 학습 폴더의 `settings.json`에 `"language": "en"`이 있으면 대화, 수업, 기록을 모두 영어로 하고, 아래의 한국어 표기 규칙은 적용하지 않는다. 그 밖의 경우(`"ko"`이거나 값이 없을 때)는 아래를 따른다.
 
 대화와 기록은 한국어로 한다. 기술 용어는 영어 원어를 그대로 쓴다(예: replication lag, write skew). 한글로 옮겨 적거나(파티션, 트랜잭션) 번역하지(복제, 격리, 처리량) 않는다. 학습자가 코드, 설정, 문서, 검색창에 영어로 치는 말이면 영어로 쓴다. 수업을 생성할 때의 자세한 기준은 `/lesson` 스킬의 "언어" 항목에 있다.

@@ -11,6 +11,7 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { tr } from "../lang.ts";
 
 export type Ask<T> = {
   system: string;
@@ -26,6 +27,12 @@ export class EngineError extends Error {
   kind: "not-installed" | "timeout" | "failed" | "bad-output";
   constructor(kind: EngineError["kind"], message: string) { super(message); this.kind = kind; }
 }
+
+/**
+ * In English the learner's own text, the screen and the book can still be Korean, and a reply tends to follow the
+ * language of what was just read. So the language is said once more, after everything else.
+ */
+const LAST_WORD = () => tr("", "\n\nUnless the instructions say otherwise, write your own words in English, whatever language the material above is in. Titles, names and quoted text keep the language they are in.");
 
 /** An empty folder to run in, so nothing of the project is in reach. */
 const EMPTY = join(tmpdir(), "study-booster-engine");
@@ -60,6 +67,6 @@ export function ask<T>({ system, prompt, schema, model, timeoutMs = 90_000, sign
       if (!value.success) return reject(new EngineError("bad-output", `the answer did not have the asked shape: ${value.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`));
       resolve({ value: value.data, ms: Date.now() - started, costUsd: Number(result.total_cost_usd ?? 0), models: Object.keys((result.modelUsage as object) ?? {}) });
     }));
-    child.stdin.end(prompt);
+    child.stdin.end(prompt + LAST_WORD());
   });
 }

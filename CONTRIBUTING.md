@@ -7,7 +7,7 @@ pnpm install
 pnpm dev          # http://localhost:4310
 ```
 
-Node 23.6 이상이 필요하다. TypeScript 파일을 Node가 직접 실행하므로 빌드 단계 없이 스크립트를 돌린다. 그래서 enum과 parameter property를 쓰지 않고, import에는 `.ts` 확장자를 적는다.
+Node 24 이상이 필요하다. TypeScript 파일을 Node가 직접 실행하므로 빌드 단계 없이 스크립트를 돌린다. 그래서 enum과 parameter property를 쓰지 않고, import에는 `.ts` 확장자를 적는다.
 
 개발할 때는 자기 기록이 아닌 폴더를 쓰는 편이 안전하다.
 
@@ -52,6 +52,8 @@ pnpm build
 4. 계산이나 참조가 들어가면 `src/lesson/checks.ts`에 검사를 더한다. 틀린 수업이 화면까지 가지 않게 하는 곳이다.
 5. `examples/format-tour/lesson.json`에 새 블록을 한 번 쓰고 `check-lesson --render`로 그려지는지 확인한다.
 6. `docs/lesson-spec.md`에 형식을 적고, `.claude/skills/lesson/SKILL.md`에 언제 쓰는 블록인지 적는다. 튜터는 이 두 문서를 보고 수업을 쓴다.
+
+화면과 서버가 직접 쓰는 글은 `src/lang.ts`의 `tr("한국어", "English")`로 두 언어를 나란히 적는다. 한쪽만 적으면 다른 언어를 쓰는 사람에게 그 글이 섞여 보인다. 튜터에게 주는 지침(`src/engine/`)에서 언어를 정하는 문장도 같은 방식이다. 학습 폴더에서 온 글(수업, 책 제목)은 옮기지 않는다.
 
 화면의 규칙: 색은 `styles.css`의 변수만 쓰고, 뜻을 색만으로 전하지 않는다. 밝은 화면과 어두운 화면, 700px과 390px 폭에서 옆으로 넘치지 않아야 한다. 움직임은 `prefers-reduced-motion`을 따른다.
 

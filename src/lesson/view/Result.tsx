@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { isQuestionBlock, type Finish } from "../progress.ts";
 import type { Lesson } from "../schema.ts";
+import { tr } from "../../lang.ts";
 import { Inline, S } from "./text.tsx";
 
 /** "2026-12-24" as "12월 24일", with the year when it is not this one. */
 function day(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
-  return `${y === new Date().getFullYear() ? "" : `${y}년 `}${m}월 ${d}일`;
+  return tr(`${y === new Date().getFullYear() ? "" : `${y}년 `}${m}월 ${d}일`, `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1]} ${d}${y === new Date().getFullYear() ? "" : `, ${y}`}`);
 }
 
 type Props = {
@@ -78,7 +79,7 @@ export function Result({ lesson, finish, keeps, onBack, onGo, onRestart, onLeave
                 {again.map((q) => (
                   <li key={q.id}>
                     <button type="button" onClick={() => onGo(q.index)}>
-                      <span className="at">{q.step.stage}단계 · {q.step.title}</span>
+                      <span className="at">{tr(`${q.step.stage}단계`, `Stage ${q.step.stage}`)} · {q.step.title}</span>
                       <span className="what"><Inline text={q.prompt} /></span>
                     </button>
                   </li>
