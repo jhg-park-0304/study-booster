@@ -37,7 +37,7 @@ There are two ways and the result is the same. When it is done, the server runs 
 Run `claude` in a terminal and paste this.
 
 ```
-Clone <repository URL> into ~/study-booster/app and install it.
+Clone https://github.com/jhg-park-0304/study-booster into ~/study-booster/app and install it.
 After cloning, read docs/setup.md in it and follow the steps in order.
 ```
 
@@ -51,7 +51,7 @@ Two things are left for you.
 ### Do it yourself
 
 ```
-git clone <repository URL> ~/study-booster/app
+git clone https://github.com/jhg-park-0304/study-booster ~/study-booster/app
 cd ~/study-booster/app
 node scripts/setup.mjs
 ```

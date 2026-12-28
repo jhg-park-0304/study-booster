@@ -16,7 +16,7 @@
 **1. 받는다.**
 
 ```
-git clone <저장소 주소> ~/study-booster/app
+git clone https://github.com/jhg-park-0304/study-booster ~/study-booster/app
 cd ~/study-booster/app
 ```
 

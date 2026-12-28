@@ -35,7 +35,7 @@
 터미널에서 `claude`를 실행하고 아래를 붙여 넣는다.
 
 ```
-<저장소 주소> 를 ~/study-booster/app 에 받아서 설치해 줘.
+https://github.com/jhg-park-0304/study-booster 를 ~/study-booster/app 에 받아서 설치해 줘.
 받은 다음 그 안의 docs/setup.md 를 읽고 순서대로 따라 줘.
 ```
 
@@ -49,7 +49,7 @@ Claude는 [docs/setup.md](docs/setup.md)의 순서대로 필요한 것을 확인
 ### 직접 하기
 
 ```
-git clone <저장소 주소> ~/study-booster/app
+git clone https://github.com/jhg-park-0304/study-booster ~/study-booster/app
 cd ~/study-booster/app
 node scripts/setup.mjs
 ```
