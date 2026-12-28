@@ -14,6 +14,18 @@ import { tr } from "../lang.ts";
 
 export const recordPath = (places: Places, book: string, concept: string) => join(places.studyHome, "books", book, "concepts", `${concept}.md`);
 
+/** A concept's record as the screen shows it: the days of its sessions, and the text without its header and title line. */
+export type RecordText = { sessions: string[]; text: string };
+export function readRecord(places: Places, book: string, concept: string): RecordText | null {
+  const file = recordPath(places, book, concept);
+  if (!existsSync(file)) return null;
+  const whole = readFileSync(file, "utf8");
+  const head = /^---\n([\s\S]*?)\n---\n/.exec(whole);
+  const sessions = /^sessions:\s*\[(.*)\]\s*$/m.exec(head?.[1] ?? "")?.[1]?.split(",").map((d) => d.trim()).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) ?? [];
+  const text = whole.slice(head?.[0].length ?? 0).replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*# .*\n/, "").trim();
+  return { sessions, text };
+}
+
 type Question = Extract<Block, { type: "choice" | "numeric" | "predict" | "free" }>;
 const short = (text: string, max = 70) => { const flat = text.replace(/\s+/g, " ").replace(/\*\*|`/g, ""); return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat; };
 

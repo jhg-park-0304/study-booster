@@ -17,13 +17,15 @@ type Props = {
   onBack: () => void; onGo: (index: number) => void; onRestart: () => Promise<void>;
   /** Leaves the lesson for the home screen. */
   onLeave?: () => void;
+  /** Opens the study record this lesson was written into. */
+  onRecord?: () => void;
 };
 
 /**
  * The sheet a finished lesson ends on: how the first tries went, what was left in the study folder, and the
  * questions worth another look. First tries are what is counted, because that is what the review schedule goes by.
  */
-export function Result({ lesson, finish, keeps, onBack, onGo, onRestart, onLeave }: Props) {
+export function Result({ lesson, finish, keeps, onBack, onGo, onRestart, onLeave, onRecord }: Props) {
   const R = S.result;
   const { right, total, missed } = finish.firstTry;
   const again = missed.flatMap((id) => {
@@ -62,7 +64,7 @@ export function Result({ lesson, finish, keeps, onBack, onGo, onRestart, onLeave
               {finish.record && (
                 <div>
                   <dt>{R.record}</dt>
-                  <dd>{finish.record.by === "tutor" ? R.recordTutor : R.recordPlain}<code>{`books/${lesson.meta.book}/concepts/${finish.record.file}`}</code></dd>
+                  <dd>{finish.record.by === "tutor" ? R.recordTutor : R.recordPlain}{onRecord ? <> <button type="button" className="link" onClick={onRecord}>{R.recordSee}</button></> : <code>{`books/${lesson.meta.book}/concepts/${finish.record.file}`}</code>}</dd>
                 </div>
               )}
               <div>

@@ -239,6 +239,8 @@ type LessonProps = {
   leftAt?: string | null;
   /** Leaves the lesson for the home screen. */
   onLeave?: () => void;
+  /** Opens the concept's study record. Given for a book's lesson. */
+  onRecord?: () => void;
   /** Starts the lesson again from its first screen, with nothing answered. */
   onRestart: () => Promise<void>;
   /** Told which screen is in view and what has been answered on it, so the tutor pane can answer about it. */
@@ -253,7 +255,7 @@ type LessonProps = {
  * the whole lesson. `tutor` reads written answers; without one the learner checks them against the rubric.
  * `session` holds what the learner has done: the lesson opens where it was left, and its last screen finishes it.
  */
-export function LessonView({ lesson, base, session, split = false, revealAll = false, tutor = null, leftAt = null, onWhere, onRestart, onLeave }: LessonProps) {
+export function LessonView({ lesson, base, session, split = false, revealAll = false, tutor = null, leftAt = null, onWhere, onRestart, onLeave, onRecord }: LessonProps) {
   const indexOf = (id: string) => lesson.steps.findIndex((s) => s.id === id);
   const [index, setIndex] = useState(() => Math.max(0, indexOf(session.state.step)));
   const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([index, ...session.state.visited.map(indexOf).filter((i) => i >= 0)]));
@@ -355,7 +357,7 @@ export function LessonView({ lesson, base, session, split = false, revealAll = f
         )}
         {result && finish && (
           <div className="step">
-            <Result lesson={lesson} finish={finish} keeps={keeps} onBack={() => go(lesson.steps.length - 1)} onGo={go} onRestart={onRestart} onLeave={onLeave} />
+            <Result lesson={lesson} finish={finish} keeps={keeps} onBack={() => go(lesson.steps.length - 1)} onGo={go} onRestart={onRestart} onLeave={onLeave} onRecord={onRecord} />
           </div>
         )}
       </section>

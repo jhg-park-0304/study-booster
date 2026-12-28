@@ -78,7 +78,7 @@ export function Side({ route, to, home, entries, books, trees, jobs, list }: Pro
   /** The branches that hold the place in view, outermost first. */
   const around = useMemo(() => {
     if (path?.startsWith("examples/")) return ["examples"];
-    const [book, slug] = route.view === "map" ? [route.book, route.concept] : /^books\/([^/]+)\/([^/]+)$/.exec(path ?? "")?.slice(1) ?? [];
+    const [book, slug] = route.view === "map" || route.view === "record" ? [route.book, route.concept] : /^books\/([^/]+)\/([^/]+)$/.exec(path ?? "")?.slice(1) ?? [];
     if (!book) return [];
     if (!slug) return [`book:${book}`];
     const chapter = trees[book]?.map.parts.flatMap((p) => p.chapters).find((c) => c.concepts.some((x) => x.slug === slug));
@@ -121,11 +121,14 @@ export function Side({ route, to, home, entries, books, trees, jobs, list }: Pro
     const writing = jobs.running?.book === book && jobs.running.concept === concept.slug;
     const state: State = done ? "done" : doing ? "doing" : !studied ? "off" : entry ? "ready" : "bare";
     const said = done ? tr("마침", "Done") : doing ? tr("진행 중", "In progress") : !studied ? DEPTH[concept.depth] : writing ? tr("수업을 쓰는 중", "Writing the lesson") : entry ? tr("수업 있음", "Lesson ready") : tr("수업 없음", "No lesson yet");
-    const current = lesson === path || (route.view === "map" && route.book === book && route.concept === concept.slug);
+    const current = lesson === path || ((route.view === "map" || route.view === "record") && route.book === book && route.concept === concept.slug);
+    // A finished concept shows what was done: the lesson with its answers when it was finished there, the record of
+    // the sessions when it was finished in conversation. A lesson written since for such a concept is reached from the record.
+    const record = done && !reached && trees[book]?.concepts[concept.slug]?.record;
+    const target: Route = record ? { view: "record", book, concept: concept.slug } : entry ? { view: "lesson", path: lesson } : { view: "map", book, concept: concept.slug };
     return (
       <li key={concept.slug}>
-        <button type="button" className={entry ? "l2" : "l2 bare"} aria-current={current ? "page" : undefined} title={`${concept.title} · ${said}`}
-          onClick={() => to(entry ? { view: "lesson", path: lesson } : { view: "map", book, concept: concept.slug })}>
+        <button type="button" className={entry || record ? "l2" : "l2 bare"} aria-current={current ? "page" : undefined} title={`${concept.title} · ${said}`} onClick={() => to(target)}>
           <Mark state={state} />
           <span className="name">{concept.title}</span>
           {writing ? <span className="reach"><span className="dots3" aria-hidden="true"><i /><i /><i /></span><span className="sr">{said}</span></span>

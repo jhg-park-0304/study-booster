@@ -83,6 +83,7 @@ export const S = {
     cardsMade: (n: number, due: string | null) => tr(`${n}장을 만들었습니다.${due ? ` 첫 복습은 ${due}입니다.` : ""}`, `Made ${n} card${n === 1 ? "" : "s"}.${due ? ` The first review is on ${due}.` : ""}`),
     cardsNone: tr("새로 만든 카드가 없습니다. 이 개념의 카드가 이미 있습니다.", "No new cards were made. This concept already has cards."),
     record: tr("학습 기록", "Study record"),
+    recordSee: tr("기록 보기", "See the record"),
     recordTutor: tr("튜터가 이번 수업을 정리해 적었습니다.", "The tutor wrote up this lesson."),
     recordPlain: tr("질문별 결과만 적었습니다. 튜터의 정리는 받지 못했습니다.", "Only the result of each question was recorded. The tutor's write-up did not arrive."),
     map: tr("개념 지도", "Concept map"),

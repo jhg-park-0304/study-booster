@@ -16,7 +16,7 @@ import { pagesLabel } from "../markdown.ts";
 import { DEPTHS, STUDIED, type BookMap, type Concept, type Depth } from "../schema.ts";
 import { Known } from "./Known.tsx";
 
-type Around = { lesson: string | null; reached?: Reached; cards: number; due: number; generating: boolean };
+type Around = { lesson: string | null; reached?: Reached; cards: number; due: number; generating: boolean; /** Whether there is a study record of the concept. */ record?: boolean };
 export type MapData = { map: BookMap; order: { slug: string; session: number }[]; concepts: Record<string, Around>; warnings: string[] };
 
 const M = {
@@ -103,10 +103,13 @@ export function MapView({ book, aim, jobs, tutor, saving, go, onChanged }: Props
             <p className="cmeta">
               {[
                 concept.source ? `${many ? `${concept.source.file} · ` : ""}${pagesLabel(concept.source)}` : "",
-                concept.status?.state === "done" ? tr(`${dayText(concept.status.date)}에 마침`, `Done on ${dayText(concept.status.date)}`) : reached && !reached.finished ? tr(`${reached.at}/${reached.of} 화면`, `Screen ${reached.at} of ${reached.of}`) : "",
+                concept.status?.state === "done" ? tr(`${dayText(concept.status.date)}에 마침${around.lesson ? "" : " (수업 없이)"}`, `Done on ${dayText(concept.status.date)}${around.lesson ? "" : " (without a lesson)"}`) : reached && !reached.finished ? tr(`${reached.at}/${reached.of} 화면`, `Screen ${reached.at} of ${reached.of}`) : "",
                 around.cards > 0 ? tr(`복습 카드 ${around.cards}장${around.due > 0 ? ` (오늘 ${around.due}장)` : ""}`, `${around.cards} review card${around.cards === 1 ? "" : "s"}${around.due > 0 ? ` (${around.due} due today)` : ""}`) : "",
               ].filter(Boolean).join(" · ")}
             </p>
+          )}
+          {around.record && (
+            <p className="cmeta"><button type="button" className="link" onClick={() => go({ view: "record", book, concept: concept.slug })}>{tr("학습 기록 보기", "See the study record")}</button></p>
           )}
           {tutor && saving && on && !held && !reached && !around.generating && checking !== concept.slug && (
             <p className="cmeta"><button type="button" className="link" onClick={() => setChecking(concept.slug)}>{M.known}</button></p>
@@ -118,9 +121,9 @@ export function MapView({ book, aim, jobs, tutor, saving, go, onChanged }: Props
             {DEPTHS.map((d) => <option key={d} value={d} disabled={held && !STUDIED.includes(d)}>{DEPTH[d]}</option>)}
           </select>
           {on && (around.lesson
-            ? <button type="button" className="btn small" onClick={() => go({ view: "lesson", path: around.lesson! })}>{reached?.finished || concept.status?.state === "done" ? tr("다시 보기", "View again") : reached || concept.status?.state === "doing" ? tr("이어서", "Continue") : tr("시작", "Start")}</button>
-            // A concept finished without a lesson (with the tutor skills) needs none written.
-            : concept.status?.state !== "done" && <LessonAction item={{ book, concept: concept.slug, lesson: null }} jobs={jobs} tutor={tutor} primary={false} onOpen={() => {}} compact />)}
+            ? <button type="button" className="btn small" onClick={() => go({ view: "lesson", path: around.lesson! })}>{reached?.finished ? tr("다시 보기", "View again") : concept.status?.state === "done" && !reached ? tr("수업으로 다시", "As a lesson") : reached || concept.status?.state === "doing" ? tr("이어서", "Continue") : tr("시작", "Start")}</button>
+            // A concept finished without a lesson (with the tutor skills) can have one written, to go through it again.
+            : <LessonAction item={{ book, concept: concept.slug, lesson: null }} jobs={jobs} tutor={tutor} primary={false} onOpen={() => {}} compact />)}
           {extra}
         </div>
         {checking === concept.slug && (

@@ -10,6 +10,7 @@ import { checkReferences, type Issue } from "./lesson/refs.ts";
 import { lesson as lessonSchema, type Lesson } from "./lesson/schema.ts";
 import { LessonView } from "./lesson/view/LessonView.tsx";
 import { MapView, type MapData } from "./map/view/MapView.tsx";
+import { RecordView } from "./record/RecordView.tsx";
 import { Review } from "./review/view/Review.tsx";
 import type { Home as HomeData } from "./server/home.ts";
 import { Settings } from "./settings/Settings.tsx";
@@ -52,6 +53,7 @@ const icon = (children: ReactNode) => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
 );
 const TutorIcon = () => icon(<path d="M10 3.25c-4 0-7 2.6-7 5.9 0 1.9 1 3.5 2.6 4.6l-.5 3 3.2-1.9c.55.1 1.1.15 1.7.15 4 0 7-2.6 7-5.85s-3-5.9-7-5.9z" />);
+const ReloadIcon = () => icon(<><path d="M17.7 4.4v4.2h-4.2" /><path d="M15.94 12.1a6.3 6.3 0 1 1-1.48-6.55L17.7 8.6" /></>);
 const ListIcon = () => icon(<><rect x="2.25" y="3.75" width="15.5" height="12.5" rx="3" /><path d="M7.5 3.75v12.5" /></>);
 
 /**
@@ -89,8 +91,14 @@ export function App() {
   }, []);
   const jobs = useJobs(refresh);
   // Each screen starts from what is true now: a lesson finished or a card reviewed changes the others, and the list beside them.
-  const place = route.view === "lesson" ? "lesson" : route.view === "map" ? `map/${route.book}` : route.view;
+  const place = route.view === "lesson" ? "lesson" : route.view === "map" || route.view === "record" ? `map/${route.book}` : route.view;
   useEffect(() => { refresh(); }, [place, refresh]);
+  // And when the window is come back to: lessons are written and cards fall due while it is in the background.
+  useEffect(() => {
+    const onShown = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", onShown);
+    return () => document.removeEventListener("visibilitychange", onShown);
+  }, [refresh]);
 
   // A lesson that finished being written while the window was on something else is announced in the toolbar.
   const watched = useRef<string | null>(null);
@@ -201,7 +209,7 @@ export function App() {
   const tutorOver = tutorOpen && !tutorDocked;
   const to = (next: Route) => { go(next); setDrawer(false); };
   const here = route.view === "home" ? tr("오늘", "Today") : route.view === "review" ? tr("복습", "Review") : route.view === "new-book" ? tr("책 추가", "Add book") : route.view === "settings" ? tr("설정", "Settings")
-    : route.view === "map" ? (books.find((b) => b.slug === route.book)?.title ?? tr("개념 지도", "Concept map")) : (current?.group ?? "Study Booster");
+    : route.view === "map" || route.view === "record" ? (books.find((b) => b.slug === route.book)?.title ?? tr("개념 지도", "Concept map")) : (current?.group ?? "Study Booster");
 
   return (
     <div className={["app", docked && "docked", tutorDocked && "tutored"].filter(Boolean).join(" ")}>
@@ -230,6 +238,10 @@ export function App() {
                 : <button type="button" className="jobnote failed" onClick={() => { to({ view: "map", book: written.book }); setWritten(null); }}><span>{tr(`‘${written.title}’ 수업을 만들지 못했습니다`, `Could not create the lesson ‘${written.title}’`)}</span></button>
             )}
           </div>
+          {/* A window installed as an app has no reload button of its own. Reading the page again also takes in a newer version of the app. */}
+          <button type="button" className="tool reload" aria-label={tr("새로 고침", "Reload")} title={`${tr("새로 고침", "Reload")} (⌘R)`} onClick={() => location.reload()}>
+            <ReloadIcon />
+          </button>
           {engine !== "off" && path && (
             <button type="button" className="tool named" ref={tutorToggle} aria-controls="tutor-pane" aria-expanded={tutorOpen}
               title={`${tutorOpen ? tr("튜터 닫기", "Close tutor") : tr("튜터에게 묻기", "Ask the tutor")} (⌘J)`} onClick={() => setTutorOpen(!tutorOpen)}>
@@ -240,11 +252,12 @@ export function App() {
         {route.view === "home" && <Home home={home} jobs={jobs} go={to} refresh={refresh} status={status} />}
         {route.view === "review" && <Review tutor={engine === "on"} saving={keeping} ready={ready} go={to} onChanged={refresh} />}
         {route.view === "map" && <MapView key={route.book} book={route.book} aim={route.concept} jobs={jobs} tutor={engine === "on"} saving={keeping} go={to} onChanged={refresh} />}
+        {route.view === "record" && <RecordView book={route.book} concept={route.concept} go={to} />}
         {route.view === "new-book" && <NewBook status={status} go={to} onCreated={refresh} />}
         {route.view === "settings" && <Settings status={status} onChanged={refresh} />}
         {path && loaded.state === "ready" && (
           <LessonView key={loaded.session.key} lesson={loaded.lesson} base={`/lessons/${path}`} session={loaded.session} split={split} tutor={tutor} onWhere={setWhere} onRestart={restart}
-            leftAt={loaded.leftAt} onLeave={() => to({ view: "home" })} revealAll={new URLSearchParams(location.search).get("reveal") === "all"} />
+            leftAt={loaded.leftAt} onLeave={() => to({ view: "home" })} onRecord={/^books\//.test(path) ? () => to({ view: "record", book: loaded.lesson.meta.book, concept: loaded.lesson.meta.concept }) : undefined} revealAll={new URLSearchParams(location.search).get("reveal") === "all"} />
         )}
         {path && loaded.state === "invalid" && (
           <div className="problems" role="alert">

@@ -2,7 +2,7 @@
  * The answers behind the home, review and map screens, lesson generation, the learner's profile and settings,
  * and adding a book (src/tutor/protocol.ts). The lesson screen's own answers are in api.ts.
  */
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { z } from "zod";
@@ -24,9 +24,19 @@ import { lessonIndex, readLesson, type Places } from "./lessons.ts";
 import { logEvent } from "./log.ts";
 import { readProfile, readSettings, settingsShape, writeProfile, writeSettings } from "./profile.ts";
 import { readProgress } from "./progress.ts";
+import { readRecord, recordPath, type RecordText } from "./record.ts";
 import { createReview, dueToday } from "./review.ts";
 import { adopt, forDraft, holds, receive, SourceError, waiting } from "./sources.ts";
 import { tr } from "../lang.ts";
+
+/** GET /api/record: a concept's study record and where it stands. */
+export type ConceptRecord = RecordText & {
+  book: string; chapter: string; title: string;
+  /** The day the concept was finished, if it is. */
+  done: string | null;
+  /** The concept's lesson, if there is one, and whether the learner has been into it. */
+  lesson: string | null; opened: boolean;
+};
 
 type Kind = Failure["error"]["kind"];
 export type Context = {
@@ -77,7 +87,7 @@ export function createRoutes(ctx: Context) {
     const cards = loadCards(storeFile(places.studyHome)).filter((c) => c.book === book);
     const due = new Set(dueCards(cards, today()).map((c) => c.id));
     const running = jobs.running();
-    const concepts: Record<string, { lesson: string | null; reached?: Reached; cards: number; due: number; generating: boolean }> = {};
+    const concepts: Record<string, { lesson: string | null; reached?: Reached; cards: number; due: number; generating: boolean; record: boolean }> = {};
     for (const { concept } of conceptsOf(map)) {
       const path = `books/${book}/${concept.slug}`;
       const lesson = hasLesson(book, concept.slug) ? readLesson(places, path) : null;
@@ -88,9 +98,26 @@ export function createRoutes(ctx: Context) {
         ...(lesson && saved ? { reached: { at: lesson.steps.findIndex((s) => s.id === saved.step) + 1, of: lesson.steps.length, finished: saved.finish !== undefined } } : {}),
         cards: mine.length, due: mine.filter((c) => due.has(c.id)).length,
         generating: running?.book === book && running.concept === concept.slug,
+        record: existsSync(recordPath(places, book, concept.slug)),
       };
     }
     return { map, order: orderOf(map), concepts, warnings: warnings.map((w) => `${w.path}: ${w.message}`) };
+  }
+
+  /** What was written down of the sessions on a concept, with what the screen needs around it. Null when there is no record. */
+  function recordView(book: string, slug: string): ConceptRecord | null {
+    const { map } = loadMap(places.studyHome, book);
+    const chapter = map.parts.flatMap((p) => p.chapters).find((c) => c.concepts.some((x) => x.slug === slug));
+    const concept = chapter?.concepts.find((x) => x.slug === slug);
+    const record = concept && readRecord(places, book, slug);
+    if (!chapter || !concept || !record) return null;
+    const path = `books/${book}/${slug}`;
+    const lesson = hasLesson(book, slug);
+    return {
+      ...record, book: map.book.title, chapter: `${chapter.number}. ${chapter.title}`, title: concept.title,
+      done: concept.status?.state === "done" ? concept.status.date : null,
+      lesson: lesson ? path : null, opened: lesson && saving && readProgress(places, path) !== null,
+    };
   }
 
   /** Answers the request if it is one of these. Resolves to false when it is not. */
@@ -109,6 +136,16 @@ export function createRoutes(ctx: Context) {
       if (!/^[a-z][a-z0-9-]*$/.test(book)) { fail(res, "not-found", "no such book"); return true; }
       try { send(res, 200, mapView(book)); }
       catch (e) { if (!(e instanceof MapError)) throw e; fail(res, "not-found", e.message); }
+      return true;
+    }
+
+    if (path === "/api/record" && get) {
+      const book = query.get("book") ?? "", concept = query.get("concept") ?? "";
+      const slug = /^[a-z][a-z0-9-]*$/;
+      try {
+        const found = slug.test(book) && slug.test(concept) ? recordView(book, concept) : null;
+        if (found) send(res, 200, found); else fail(res, "not-found", "no record of this concept");
+      } catch (e) { if (!(e instanceof MapError)) throw e; fail(res, "not-found", e.message); }
       return true;
     }
 

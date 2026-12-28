@@ -5,6 +5,9 @@
  * learner's setting. Every half minute, if nothing is being written, the first one missing is started. The book
  * touched most recently goes first. One lesson is written at a time, as with a lesson asked for by hand.
  *
+ * A concept finished without a lesson (in conversation with the tutor skills, before the app had it) gets one too,
+ * so that it can be gone through again. Those come right after the lesson each book needs next, before the rest.
+ *
  * A lesson uses a good deal of the learner's Claude allowance, and a whole book can use up what a subscription gives
  * in a few hours, so a failure is not tried again straight away: the
  * concept is left for the learner's own button, and after two failures in a row writing ahead stops for a few
@@ -55,19 +58,19 @@ export function createPrepare(places: Places, jobs: ReturnType<typeof createJobs
     if (ahead === 0) return [];
     const have = new Set(lessonIndex(places).map((e) => e.path));
     const touched = (book: string) => { try { return statSync(join(places.studyHome, "books", book, "map.json")).mtimeMs; } catch { return 0; } };
-    const out: Waiting[] = [];
+    const soon: Waiting[] = [], back: Waiting[] = [], rest: Waiting[] = [];
     for (const book of bookSlugs(places).sort((a, b) => touched(b) - touched(a))) {
       let map;
       try { ({ map } = loadMap(places.studyHome, book)); } catch (e) { if (e instanceof MapError) continue; throw e; }
       const bySlug = new Map(conceptsOf(map).map((c) => [c.concept.slug, c.concept]));
-      const next = orderOf(map).map(({ slug }) => bySlug.get(slug)).filter((c) => c !== undefined && STUDIED.includes(c.depth) && c.status?.state !== "done").slice(0, ahead);
-      for (const concept of next) {
-        const path = `books/${book}/${concept!.slug}`;
-        if (have.has(path) || Date.now() - (leftAlone.get(path) ?? 0) < LEFT_ALONE_MS) continue;
-        out.push({ book, concept: concept!.slug, title: concept!.title });
-      }
+      const studied = orderOf(map).flatMap(({ slug }) => { const c = bySlug.get(slug); return c && STUDIED.includes(c.depth) ? [c] : []; });
+      const missing = (slug: string) => { const path = `books/${book}/${slug}`; return !have.has(path) && Date.now() - (leftAlone.get(path) ?? 0) >= LEFT_ALONE_MS; };
+      studied.filter((c) => c.status?.state !== "done").slice(0, ahead).forEach((c, i) => {
+        if (missing(c.slug)) (i === 0 ? soon : rest).push({ book, concept: c.slug, title: c.title });
+      });
+      for (const c of studied) if (c.status?.state === "done" && missing(c.slug)) back.push({ book, concept: c.slug, title: c.title });
     }
-    return out;
+    return [...soon, ...back, ...rest];
   }
 
   /** Takes in how the lessons started from here ended. */
