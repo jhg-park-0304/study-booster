@@ -25,11 +25,14 @@ src/tutor/       화면과 서버 사이의 약속(protocol.ts)과 화면 쪽 �
 src/review/      복습 일정 규칙(cards.ts)과 복습 화면(view/)
 src/map/         책 지도의 형식, 검사, 변경, 지도 화면(view/)
 src/home/ src/books/ src/settings/ src/app/    홈, 책 추가, 설정, 화면의 공통 틀과 주소
+src/record/      학습 기록을 읽는 화면
 .claude/skills/  /map, /study, /review, /lesson
 scripts/         수업과 지도 검사, 카드, 서버 등록
 examples/        형식을 보여주는 예시 수업과 답 평가 시험용 사례
 docs/            규격, 방법, 데이터, 마일스톤 문서
 ```
+
+화면, 서버, 학습 폴더, Claude Code가 어떻게 이어지는지는 [docs/architecture.html](docs/architecture.html)에 그림으로 있다. 내려받아 브라우저로 연다.
 
 ## 고친 뒤 돌릴 것
 
