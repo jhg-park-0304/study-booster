@@ -39,7 +39,6 @@ docs/            규격, 방법, 데이터, 마일스톤 문서
 ```
 pnpm typecheck
 node scripts/check-lesson.ts examples/format-tour/lesson.json --render    # Chrome 필요
-node scripts/compare-prototype.ts light                                   # 수업 화면이 기준과 같게 그려지는지
 pnpm build
 ```
 

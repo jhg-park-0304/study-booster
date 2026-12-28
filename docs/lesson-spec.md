@@ -6,7 +6,6 @@
 
 - 기계가 읽는 정의: [`src/lesson/schema.ts`](../src/lesson/schema.ts). 이 문서와 어긋나면 코드가 기준이다.
 - 형식 예시: [`examples/format-tour/lesson.json`](../examples/format-tour/lesson.json). 모든 블록 종류를 한 번씩 쓴 짧은 수업이다. 형식을 볼 때는 이것을 본다.
-- 기준 수업: [`examples/load-and-percentiles/lesson.json`](../examples/load-and-percentiles/lesson.json). 프로토타입의 6개 화면을 옮겨 적은 것이다.
 - 생성: [`/lesson` 스킬](../.claude/skills/lesson/SKILL.md). 튜터가 이 규격으로 수업을 쓰는 방법.
 - 검사: `node scripts/check-lesson.ts <수업 파일> --render`. 아래 "검사" 참고.
 - 화면: `pnpm dev`. [`src/lesson/view/`](../src/lesson/view/)가 이 규격대로 그린다.
@@ -187,7 +186,7 @@
 
 ## sandbox 계약
 
-sandbox 파일은 완성된 문서가 아니라 조각이다. `<html>`, `<head>`, `<body>` 없이 마크업과 `<script>` 하나를 쓴다. 화면이 이 조각을 감싸서 격리된 영역 안에서 실행한다. 예시는 [`hit-ratio.html`](../examples/format-tour/sandbox/hit-ratio.html)과 [`tail-grid.html`](../examples/load-and-percentiles/sandbox/tail-grid.html).
+sandbox 파일은 완성된 문서가 아니라 조각이다. `<html>`, `<head>`, `<body>` 없이 마크업과 `<script>` 하나를 쓴다. 화면이 이 조각을 감싸서 격리된 영역 안에서 실행한다. 예시는 [`hit-ratio.html`](../examples/format-tour/sandbox/hit-ratio.html).
 
 화면이 제공하는 것:
 

@@ -25,7 +25,6 @@ study-booster/
     scripts/eval-answers.ts         튜터의 답 평가를 정답을 아는 답들로 시험 (구독 사용량을 쓴다)
     scripts/map.ts                  책 지도 검사, map.md 만들기, 진행 상태 변경 (docs/map-spec.md)
     scripts/check-lesson.ts         수업 파일 검사 (규격, 계산, 구성, sandbox, --render로 그리기까지)
-    scripts/compare-prototype.ts    예시 수업이 프로토타입과 같게 그려지는지 비교
     scripts/setup.mjs               처음 설치와 업데이트. 필요한 것 확인, 패키지 설치, 빌드, 서버 등록 (docs/setup.md)
     scripts/service.ts              로컬 서버를 로그인 항목으로 등록, 해제, 상태 확인 (macOS)
     scripts/make-icons.ts           assets/의 그림에서 앱 아이콘 파일을 만든다
@@ -41,7 +40,6 @@ study-booster/
     public/                         앱 설치에 쓰는 manifest, 아이콘, 서버가 꺼졌을 때의 안내 화면
     examples/                       규격을 보여주는 예시 수업
     docs/                           로드맵, 마일스톤 문서, 수업 규격(lesson-spec.md), 지도 규격(map-spec.md), 학습 방법, 기록과 데이터
-    prototype/                      학습 화면 프로토타입
   personal/                         개인 폴더. git으로 관리하지 않는다
     learner/profile.md              학습자 배경과 업무 맥락
     books/<책>/map.json             개념 지도, 깊이, 세션 계획, 진행 상태. scripts/map.ts로 검사하고 상태를 바꾼다
