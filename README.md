@@ -2,7 +2,13 @@
 
 # study-booster
 
+[English](README.en.md)
+
 전공서적을 처음부터 끝까지 읽지 않고도 내 것으로 만들기 위한 학습 앱이다. 이 컴퓨터에 설치해 둔 Claude Code를 튜터로 쓰고, 채팅 대신 학습 화면(단계, 도식, 질문, 복습)을 보여준다.
+
+[![소개 영상 (57초): 왜 만들었고, 어떻게 풀고, 어떤 기능이 있는지](docs/media/poster-ko.jpg)](docs/media/study-booster-ko.mp4)
+
+소개 영상(57초, 소리 있음). 그림을 누르면 재생 화면이 열린다. 왜 만들었는지, 그 문제를 어떻게 푸는지, 어떤 기능이 있는지를 차례로 보여준다. 영상 속 화면은 앱의 어두운 화면을 영상용으로 다시 그린 것이고 수업 내용은 예시다.
 
 방법의 뼈대는 세 가지다. 왜 이렇게 설계했는지는 [docs/learning-method.md](docs/learning-method.md)에 있다.
 
@@ -106,6 +112,14 @@ macOS의 launchd를 쓴다. 설치할 때 `~/Library/LaunchAgents/dev.study-boos
 - [docs/lesson-spec.md](docs/lesson-spec.md), [docs/map-spec.md](docs/map-spec.md): 수업 파일과 책 지도의 형식
 - [docs/roadmap.md](docs/roadmap.md): 지금까지와 앞으로의 계획
 - [CLAUDE.md](CLAUDE.md): 튜터 원칙
+
+## 소개 영상의 출처
+
+- 음악: 'Origami' by Scott Buckley, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)로 공개된 곡이다. [www.scottbuckley.com.au](https://www.scottbuckley.com.au/library/origami/). 영상 길이에 맞게 잘라 이어 붙였고 효과음과 섞었다.
+- 효과음: Wikimedia Commons의 public domain 녹음 두 개([Computer keyboard](https://commons.wikimedia.org/wiki/File:Computer_keyboard.ogg), [Turning a page](https://commons.wikimedia.org/wiki/File:Turning_a_page.ogg)).
+- `docs/media/`의 영상을 다른 곳에 쓸 때는 위 음악 표기를 함께 남긴다.
+
+이 프로젝트는 Anthropic이 만들거나 보증한 것이 아니다. Claude Code는 Anthropic의 제품이다.
 
 ## 라이선스
 
