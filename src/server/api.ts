@@ -34,7 +34,7 @@ const STATE_MAX = 1024 * 1024;
 const AT_ONCE = 3;
 
 const STATUS: Record<Failure["error"]["kind"], number> = {
-  "bad-request": 400, "not-found": 404, off: 503, busy: 429, unfinished: 409, "not-installed": 503, timeout: 504, failed: 502, "bad-output": 502,
+  "bad-request": 400, "not-found": 404, off: 503, busy: 429, unfinished: 409, "not-installed": 503, "signed-out": 503, limit: 429, outdated: 503, offline: 503, timeout: 504, failed: 502, "bad-output": 502,
 };
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -138,6 +138,8 @@ export function createApi(options: ServerOptions) {
     } catch (e) {
       if (gone.signal.aborted) return;
       if (e instanceof Refused) return fail(res, e.kind, e.message, e.reason);
+      // Kept in the server's own log: the screen's sentence is gone as soon as the learner tries again.
+      console.error(`${new Date().toISOString()} ${(req.url ?? "").split("?")[0]} ${e instanceof EngineError ? e.kind : "failed"}: ${(e as Error).message}`);
       if (e instanceof EngineError) return fail(res, e.kind, e.message);
       fail(res, "failed", (e as Error).message);
     } finally { if (needs === "engine") running--; }

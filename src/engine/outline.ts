@@ -10,7 +10,7 @@
  * so the map is drafted from their text, and says where in the files each concept is.
  */
 import { z } from "zod";
-import { ask } from "./claude.ts";
+import { ask, EngineError } from "./claude.ts";
 import { tr } from "../lang.ts";
 
 const line = z.string().min(1).max(300);
@@ -139,11 +139,14 @@ ORDER
 - planNote: one ${tr("Korean", "English")} line on how the order was chosen.
 - notes: up to six ${tr("Korean", "English")} lines a reader of the map should know (for example, that depths are a draft, or which pages had too little text to plan from).`;
 
-export async function draftFromFiles(input: { title?: string; material: string; digest: boolean; learner?: string; signal?: AbortSignal }): Promise<SourceDraft> {
+/** `part` is given when these files are some of a larger set: where they stand in it, and every file's name. */
+export async function draftFromFiles(input: { title?: string; material: string; digest: boolean; part?: { from: number; to: number; names: string[] }; learner?: string; signal?: AbortSignal }): Promise<SourceDraft> {
+  const { part } = input;
   const prompt = [
     input.learner ? `<learner>\n${input.learner}\n</learner>` : "<learner>\n(no note yet: give reasons in terms of the material)\n</learner>",
-    `<material>\ntitle given by the learner: ${input.title || "(none)"}\n${input.digest ? "The files are too long to give whole: of each page you have only its first lines. Split by what the headings show, and say in notes that the draft was made from the first lines of each page.\n" : ""}\n${input.material}\n</material>`,
+    `<material>\ntitle given by the learner: ${input.title || "(none)"}\n${input.digest ? "The files are too long to give whole: of each page you have only its first lines. Split by what the headings show, and say in notes that the draft was made from the first lines of each page.\n" : ""}${part ? `These are files ${part.from} to ${part.to} of ${part.names.length}. The others are planned separately in the same way and the plans are put one after another, so plan only these files. The title you give names the whole set, not this part. The learner sees one map and never the parts, so do not mention the split, or which files you were given, in notes or planNote; give at most three notes, each naming the lecture it is about. All the files, in order:\n${part.names.map((n, i) => `${i + 1}. ${n.replaceAll("<", "")}`).join("\n")}\n` : ""}\n${input.material}\n</material>`,
   ].join("\n\n");
-  const { value } = await ask({ system: fromFiles(), prompt, schema: sourceDraft, timeoutMs: 420_000, signal: input.signal });
-  return value;
+  const once = async () => (await ask({ system: fromFiles(), prompt, schema: sourceDraft, timeoutMs: 420_000, signal: input.signal })).value;
+  // An answer in the wrong shape is a slip that a second try usually does not repeat.
+  try { return await once(); } catch (e) { if (e instanceof EngineError && e.kind === "bad-output") return once(); throw e; }
 }

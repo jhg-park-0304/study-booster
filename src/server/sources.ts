@@ -17,6 +17,7 @@ import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
 import { extractText, getDocumentProxy } from "unpdf";
 import type { Places } from "./lessons.ts";
+import { FILE_MAX_MB, FILES_MAX } from "../tutor/limits.ts";
 
 /** Why a file or a set of files cannot be used. The screen has a sentence for each. */
 export type SourceReason = "not-pdf" | "too-large" | "too-many" | "locked" | "unreadable" | "no-text" | "too-long" | "gone";
@@ -25,13 +26,17 @@ export class SourceError extends Error {
   constructor(reason: SourceReason, message: string) { super(message); this.reason = reason; }
 }
 
-export const FILE_MAX = 80 * 1024 * 1024;
-export const FILES_MAX = 12;
+const FILE_MAX = FILE_MAX_MB * 1024 * 1024;
 /** A page with fewer characters than this has no text to speak of: a figure, or a scan. */
 const THIN = 20;
 /** How much text one draft is given, in tokens as roughly counted below. Past it, each page is cut to its first lines. */
 const DRAFT_MAX = 90_000;
-const HEAD_CHARS = 260;
+/** How much of each page is given when it is cut. The later ones are for one file so long that the first is still too much. */
+const HEAD_CHARS = [260, 180, 120, 80];
+/** How many files one draft plans. More are planned in several drafts, which are put together (books.ts). */
+const DRAFT_FILES = 12;
+/** How many drafts one set may take. Each is a call to Claude. */
+const DRAFTS_MAX = 8;
 const KEPT_MS = 24 * 60 * 60_000;
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -105,7 +110,7 @@ export async function receive(places: Places, req: IncomingMessage, name: string
       let size = 0;
       req.on("data", (chunk: Buffer) => {
         size += chunk.length;
-        if (size > FILE_MAX) { req.unpipe(out); out.destroy(); reject(new SourceError("too-large", `a file may be at most ${FILE_MAX / 1024 / 1024} MB`)); req.resume(); }
+        if (size > FILE_MAX) { req.unpipe(out); out.destroy(); reject(new SourceError("too-large", `a file may be at most ${FILE_MAX_MB} MB`)); req.resume(); }
       });
       req.on("error", reject);
       req.on("aborted", () => reject(new Error("the upload was cut off")));
@@ -141,19 +146,34 @@ export function waiting(places: Places, id: string): SourceFile[] {
   return files.map((file) => read(dir, file));
 }
 
+/** What one draft is made from: some of the files, in order, as the text the tutor is given. */
+export type Batch = { files: SourceFile[]; text: string; digest: boolean };
+
 /**
  * The files as the tutor is given them to draft a map from. Text from a file is the learner's material and can
  * say anything, so nothing in it can close the tags it is put in. Files too long to give whole are given as the
- * first lines of each page, and `digest` says so.
+ * first lines of each page, and `digest` says so. A set too large for one draft comes back as several batches.
  */
-export function forDraft(files: SourceFile[]): { text: string; digest: boolean } {
+export function forDraft(files: SourceFile[]): Batch[] {
   const safe = (text: string) => text.replaceAll("</", "<​/");
-  const put = (cut?: number) => files.map((f) => `<file name="${f.file.replaceAll('"', "'")}" pages="${f.pages.length}">\n${f.pages.map((p, i) => `[${i + 1}] ${safe(cut && p.length > cut ? `${p.slice(0, cut)} …` : p)}`).join("\n\n")}\n</file>`).join("\n\n");
-  const whole = put();
-  if (tokens(whole) <= DRAFT_MAX) return { text: whole, digest: false };
-  const heads = put(HEAD_CHARS);
-  if (tokens(heads) > DRAFT_MAX) throw new SourceError("too-long", "the files are too long to plan in one go; put in fewer at a time");
-  return { text: heads, digest: true };
+  const put = (of: SourceFile[], cut?: number) => of.map((f) => `<file name="${f.file.replaceAll('"', "'")}" pages="${f.pages.length}">\n${f.pages.map((p, i) => `[${i + 1}] ${safe(cut && p.length > cut ? `${p.slice(0, cut)} …` : p)}`).join("\n\n")}\n</file>`).join("\n\n");
+  // Batches of about the same number of files, so that the last is not left with one.
+  const each = Math.ceil(files.length / Math.ceil(files.length / DRAFT_FILES));
+  const groups: SourceFile[][] = [];
+  let room = 0;
+  for (const file of files) {
+    const cost = tokens(put([file], HEAD_CHARS[0]));
+    const last = groups.at(-1);
+    if (last && last.length < each && cost <= room) { last.push(file); room -= cost; } else { groups.push([file]); room = DRAFT_MAX - cost; }
+  }
+  const tooLong = () => new SourceError("too-long", "the files are too long to plan in one go; put in fewer at a time");
+  if (groups.length > DRAFTS_MAX) throw tooLong();
+  return groups.map((group) => {
+    const whole = put(group);
+    if (tokens(whole) <= DRAFT_MAX) return { files: group, text: whole, digest: false };
+    for (const cut of HEAD_CHARS) { const heads = put(group, cut); if (tokens(heads) <= DRAFT_MAX) return { files: group, text: heads, digest: true }; }
+    throw tooLong();
+  });
 }
 
 /** Moves the named files of a waiting set into a book's source/ folder, with their text, and clears the set away. */

@@ -7,7 +7,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { z } from "zod";
 import { gradeKnown, knownQuestions, type KnownQuestion } from "../engine/known.ts";
-import { draftFromFiles, draftMap, outlineBook } from "../engine/outline.ts";
+import { draftFromFiles, draftMap, outlineBook, type SourceDraft } from "../engine/outline.ts";
 import { moveConcept, orderOf, setDepth } from "../map/edit.ts";
 import { conceptsOf, STUDIED, type BookMap } from "../map/schema.ts";
 import { loadMap, MapError, saveMap, validateMap } from "../map/store.ts";
@@ -16,7 +16,7 @@ import {
   bookRequest, cardAnswerRequest, cardRequest, cardSelfRequest, depthRequest, draftRequest, flagRequest, generateRequest, jobRequest, knownAnswerRequest, knownRequest, moveRequest,
   openedRequest, outlineRequest, profileRequest, sourceDraftRequest, type Failure, type KnownOutcome, type Reached,
 } from "../tutor/protocol.ts";
-import { assembleFromFiles, assembleMap, bookExists, createBook, slugFor } from "./books.ts";
+import { assembleFromFiles, assembleMap, bookExists, createBook, mergeDrafts, slugFor } from "./books.ts";
 import { homeOf } from "./home.ts";
 import { createJobs } from "./jobs.ts";
 import { createPrepare, type Prepare } from "./prepare.ts";
@@ -274,8 +274,22 @@ export function createRoutes(ctx: Context) {
       case "/api/books/draft-from-files":
         await act(req, res, "engine", sourceDraftRequest, async ({ source, title }, signal) => {
           const files = onFiles(() => waiting(places, source));
-          const { text, digest } = onFiles(() => forDraft(files));
-          const draft = await draftFromFiles({ title, material: text, digest, learner: ctx.learner(), signal });
+          const batches = onFiles(() => forDraft(files));
+          const names = files.map((f) => f.file), digest = batches.some((b) => b.digest);
+          const drafts: SourceDraft[] = [];
+          // Three at a time. When one fails the rest are stopped: a map missing some of the files is not a map of them.
+          const stop = new AbortController(), either = AbortSignal.any([signal, stop.signal]);
+          const starts = batches.map((_, i) => batches.slice(0, i).reduce((n, b) => n + b.files.length, 0));
+          let at = 0;
+          const work = async () => {
+            while (at < batches.length) {
+              const i = at++, { files: some, text } = batches[i]!;
+              const part = batches.length > 1 ? { from: starts[i]! + 1, to: starts[i]! + some.length, names } : undefined;
+              drafts[i] = await draftFromFiles({ title, material: text, digest: batches[i]!.digest, part, learner: ctx.learner(), signal: either });
+            }
+          };
+          try { await Promise.all([work(), work(), work()]); } catch (e) { stop.abort(); throw e; }
+          const draft = mergeDrafts(drafts);
           const named = title || draft.title;
           // A title with no Latin letters gives no folder name; the first file's name does.
           let base = slugFor(named);

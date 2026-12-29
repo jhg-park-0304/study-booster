@@ -15,7 +15,8 @@ import type { Outline } from "../engine/outline.ts";
 import { tr } from "../lang.ts";
 import { DEPTHS, STUDIED, type BookMap } from "../map/schema.ts";
 import { pagesLabel } from "../map/markdown.ts";
-import { get, post, sendFile } from "../tutor/client.ts";
+import { get, post, sendFile, TutorError } from "../tutor/client.ts";
+import { FILE_MAX_MB, FILES_MAX } from "../tutor/limits.ts";
 import type { Status } from "../tutor/protocol.ts";
 
 const XIcon = () => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>;
@@ -50,7 +51,9 @@ const KNOWS: Record<Outline["knows"], string> = {
   no: tr("튜터가 알지 못하는 책입니다.", "The tutor does not know this book."),
 };
 
-const FILES_MAX = 12, FILE_MAX = 80 * 1024 * 1024;
+const FILE_MAX = FILE_MAX_MB * 1024 * 1024;
+/** Files in the order a person would number them: 2 before 10. */
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const sizeText = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`);
 const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
@@ -65,6 +68,8 @@ export function NewBook({ status, go, onCreated }: Props) {
   /** While the files go in: how many are in. After that the tutor is writing. */
   const [sent, setSent] = useState<number | null>(null);
   const [source, setSource] = useState<string | undefined>(undefined);
+  /** What the server already has, so that trying again after a failure goes on from there instead of sending it all again. */
+  const held = useRef<{ id: string; files: File[] } | null>(null);
   const [over, setOver] = useState(false);
   const [title, setTitle] = useState("");
   const [author, setAuthor] = useState("");
@@ -121,23 +126,29 @@ export function NewBook({ status, go, onCreated }: Props) {
   };
   const choose = (chosen: File[]) => {
     const pdfs = chosen.filter(isPdf), fit = pdfs.filter((f) => f.size <= FILE_MAX);
-    const fresh = fit.filter((f) => !files.some((g) => g.name === f.name && g.size === f.size));
+    // Files chosen together come in whatever order the system hands them over; lectures are numbered in their names.
+    const fresh = fit.filter((f) => !files.some((g) => g.name === f.name && g.size === f.size)).sort((a, b) => byName.compare(a.name, b.name));
     const next = [...files, ...fresh].slice(0, FILES_MAX);
     setFiles(next);
-    setFileNote(pdfs.length < chosen.length ? tr("PDF 파일만 올릴 수 있습니다.", "Only PDF files can be uploaded.") : fit.length < pdfs.length ? tr("80MB가 넘는 파일은 뺐습니다.", "Files over 80MB were left out.") : files.length + fresh.length > FILES_MAX ? tr(`한 번에 ${FILES_MAX}개까지 올릴 수 있습니다.`, `You can upload up to ${FILES_MAX} files at a time.`) : "");
+    setFileNote(pdfs.length < chosen.length ? tr("PDF 파일만 올릴 수 있습니다.", "Only PDF files can be uploaded.") : fit.length < pdfs.length ? tr(`${FILE_MAX_MB}MB가 넘는 파일은 뺐습니다.`, `Files over ${FILE_MAX_MB}MB were left out.`) : files.length + fresh.length > FILES_MAX ? tr(`한 번에 ${FILES_MAX}개까지 올릴 수 있습니다.`, `You can upload up to ${FILES_MAX} files at a time.`) : "");
   };
   // The files go in one after another, then the tutor drafts the map from their text.
   const read = async () => {
     setFailure("");
     setStep("asking");
-    setSent(0);
     setSince(Date.now());
     const signal = (call.current = new AbortController()).signal;
     try {
-      let id: string | undefined;
+      const before = held.current;
+      const kept = before && before.files.length <= files.length && before.files.every((f, i) => f === files[i]) ? before : null;
+      let id = kept?.id;
+      const there = kept?.files.length ?? 0;
+      setSent(there);
       for (const [i, file] of files.entries()) {
-        try { id = (await sendFile(file, id, signal)).id; }
-        catch (e) { if ((e as Error).name !== "AbortError") (e as Error).message = `‘${file.name}’: ${(e as Error).message}`; throw e; }
+        if (i < there) continue;
+        try { id = (await sendFile(file, id, signal)).id; held.current = { id, files: files.slice(0, i + 1) }; }
+        // A file cut off on the way may or may not have gone in, so the set is not gone on with. One turned away has not.
+        catch (e) { if (!(e instanceof TutorError) || e.kind === "unreachable") held.current = null; if ((e as Error).name !== "AbortError") (e as Error).message = `‘${file.name}’: ${(e as Error).message}`; throw e; }
         setSent(i + 1);
       }
       setSource(id);
@@ -145,7 +156,10 @@ export function NewBook({ status, go, onCreated }: Props) {
       const made = await post<{ slug: string; map: BookMap }>("/api/books/draft-from-files", { source: id, title: title.trim() }, signal);
       setDraft(made);
       setStep("draft");
-    } catch (e) { fail("ask")(e as Error); }
+    } catch (e) {
+      if (e instanceof TutorError && e.reason === "gone") held.current = null;
+      fail("ask")(e as Error);
+    }
   };
 
   if (status && status.engine !== "on") {
@@ -182,8 +196,14 @@ export function NewBook({ status, go, onCreated }: Props) {
               <input type="file" className="sr" accept="application/pdf,.pdf" multiple disabled={step === "asking"} aria-labelledby="files-label"
                 onChange={(e) => { choose([...(e.target.files ?? [])]); e.target.value = ""; }} />
               <b>{tr("파일 고르기", "Choose files")}</b>
-              <span>{tr(`여기에 끌어다 놓아도 됩니다 · 여러 개면 강의 순서대로 · ${FILES_MAX}개까지`, `Or drop them here · several files go in lecture order · up to ${FILES_MAX}`)}</span>
+              <span>{tr(`여기에 끌어다 놓아도 됩니다 · 여러 개면 이름 순서로 놓입니다 · ${FILES_MAX}개까지`, `Or drop them here · several files are put in name order · up to ${FILES_MAX}`)}</span>
             </label>
+            {files.length > 1 && (
+              <p className="small filesum">
+                <span>{tr(`${files.length}개 · ${sizeText(files.reduce((n, f) => n + f.size, 0))}`, `${files.length} files · ${sizeText(files.reduce((n, f) => n + f.size, 0))}`)}</span>
+                {step === "ask" && <button type="button" className="link" onClick={() => { setFiles([]); setFileNote(""); }}>{tr("모두 빼기", "Remove all")}</button>}
+              </p>
+            )}
             {files.length > 0 && (
               <ul className="filelist">
                 {files.map((file, i) => (
@@ -206,7 +226,7 @@ export function NewBook({ status, go, onCreated }: Props) {
           {failure && <p className="formfail" role="alert">{tr("지도를 만들지 못했습니다.", "Could not create the map.")} {failure}</p>}
           {step === "asking" ? (
             <div className="row acts">
-              <Waiting>{sent !== null ? tr(`파일을 올리고 글을 읽는 중입니다 · ${sent}/${files.length}`, `Uploading the files and reading their text · ${sent}/${files.length}`) : tr(`튜터가 자료를 읽고 개념 지도를 쓰고 있습니다. 1~3분 걸리고, 이 화면을 떠나면 중단됩니다${minutes > 0 ? ` · ${minutes}분째` : ""}`, `The tutor is reading the material and writing the concept map. It takes 1–3 minutes, and stops if you leave this screen${minutes > 0 ? ` · ${minutes} min so far` : ""}`)}</Waiting>
+              <Waiting>{sent !== null ? tr(`파일을 올리고 글을 읽는 중입니다 · ${sent}/${files.length}`, `Uploading the files and reading their text · ${sent}/${files.length}`) : tr(`튜터가 자료를 읽고 개념 지도를 쓰고 있습니다. ${files.length > 12 ? "3~8분" : "1~3분"} 걸리고, 이 화면을 떠나면 중단됩니다${minutes > 0 ? ` · ${minutes}분째` : ""}`, `The tutor is reading the material and writing the concept map. It takes ${files.length > 12 ? "3–8" : "1–3"} minutes, and stops if you leave this screen${minutes > 0 ? ` · ${minutes} min so far` : ""}`)}</Waiting>
               <button type="button" className="btn ghost" onClick={() => { call.current?.abort(); setStep("ask"); }}>{tr("취소", "Cancel")}</button>
             </div>
           ) : (

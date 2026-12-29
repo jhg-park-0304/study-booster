@@ -24,9 +24,23 @@ export type Ask<T> = {
 };
 export type Reply<T> = { value: T; ms: number; costUsd: number; models: string[] };
 export class EngineError extends Error {
-  kind: "not-installed" | "timeout" | "failed" | "bad-output";
+  kind: "not-installed" | "signed-out" | "limit" | "outdated" | "offline" | "timeout" | "failed" | "bad-output";
   constructor(kind: EngineError["kind"], message: string) { super(message); this.kind = kind; }
 }
+
+/**
+ * What stopped Claude, read from what it said. It has no code for these, only a sentence, and the learner can do
+ * something about each of them, so they are told apart where the sentence is known. Anything else stays "failed"
+ * and the sentence itself is shown.
+ */
+export function whyFailed(said: string): EngineError["kind"] {
+  if (/not logged in|run \/login|invalid api key|authentication_error|oauth token/i.test(said)) return "signed-out";
+  if (/(hit|reached) your .{0,40}limit|usage limit|limit reached|out of (extra )?usage|credit balance is too low/i.test(said)) return "limit";
+  if (/unknown (option|argument)/i.test(said)) return "outdated";
+  if (/connection error|unable to connect|fetch failed|ENOTFOUND|ECONNRE|ETIMEDOUT|EAI_AGAIN/i.test(said)) return "offline";
+  return "failed";
+}
+const failedWith = (said: string, fallback: string) => new EngineError(whyFailed(said), said.trim().slice(0, 400) || fallback);
 
 /**
  * In English the learner's own text, the screen and the book can still be Korean, and a reply tends to follow the
@@ -61,8 +75,8 @@ export function ask<T>({ system, prompt, schema, model, timeoutMs = 90_000, sign
     child.on("close", (code) => finish(() => {
       let result: Record<string, unknown>;
       try { const parsed = JSON.parse(out); result = Array.isArray(parsed) ? parsed.at(-1) : parsed; }
-      catch { return reject(new EngineError("failed", `claude exited ${code}: ${(err || out).trim().slice(0, 400)}`)); }
-      if (code !== 0 || result.is_error) return reject(new EngineError("failed", `claude reported ${String(result.subtype)}: ${String(result.result ?? err).slice(0, 400)}`));
+      catch { return reject(failedWith(err || out, `claude exited ${code} and said nothing`)); }
+      if (code !== 0 || result.is_error) return reject(failedWith(String(result.result || err), `claude reported ${String(result.subtype)}`));
       const value = schema.safeParse(result.structured_output);
       if (!value.success) return reject(new EngineError("bad-output", `the answer did not have the asked shape: ${value.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`));
       resolve({ value: value.data, ms: Date.now() - started, costUsd: Number(result.total_cost_usd ?? 0), models: Object.keys((result.modelUsage as object) ?? {}) });

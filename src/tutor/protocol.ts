@@ -125,7 +125,7 @@ export type Saved = { state: LessonState | null; finish: Finish | null; startAt:
 export type Reached = { at: number; of: number; finished: boolean };
 
 /** `reason` says more than the kind where the screen has a sentence of its own for it (a file that cannot be used). */
-export type Failure = { error: { kind: "bad-request" | "not-found" | "off" | "busy" | "unfinished" | "not-installed" | "timeout" | "failed" | "bad-output"; message: string; reason?: string } };
+export type Failure = { error: { kind: "bad-request" | "not-found" | "off" | "busy" | "unfinished" | "not-installed" | "signed-out" | "limit" | "outdated" | "offline" | "timeout" | "failed" | "bad-output"; message: string; reason?: string } };
 
 /** What a lesson screen needs from the tutor. `null` where a screen takes one means there is no tutor. */
 export type Tutor = {

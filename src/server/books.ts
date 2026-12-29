@@ -62,6 +62,34 @@ export function assembleMap(input: { slug: string; title: string; author: string
 }
 
 /**
+ * Several drafts, each of some of the files, as one. Drafts do not see each other, so two can give the same name to
+ * different concepts; the later one is renamed here, while it is still known which pages it was given.
+ */
+export function mergeDrafts(drafts: SourceDraft[]): SourceDraft {
+  const taken = new Set<string>();
+  const all = drafts.map((draft) => {
+    const renamed = new Map<string, string>();
+    const chapters = draft.chapters.map((chapter) => ({ ...chapter, concepts: chapter.concepts.map((c) => {
+      let slug = c.slug;
+      for (let n = 2; taken.has(slug); n++) slug = `${c.slug}-${n}`;
+      taken.add(slug);
+      if (!renamed.has(c.slug)) renamed.set(c.slug, slug);
+      return { ...c, slug };
+    }) }));
+    return { ...draft, chapters, sessions: draft.sessions.map((s) => s.map((slug) => renamed.get(slug) ?? slug)) };
+  });
+  if (all.length === 1) return all[0]!;
+  return {
+    title: all[0]!.title,
+    author: all.find((d) => d.author)?.author ?? "",
+    chapters: all.flatMap((d) => d.chapters),
+    sessions: all.flatMap((d) => d.sessions),
+    planNote: tr("자료를 올린 순서를 따랐다. 자료가 많아 몇 묶음으로 나눠 정했으므로, 묶음 사이의 순서는 직접 확인한다.", "Follows the order the files were put in. There were many, so they were planned in several groups; check the order between groups yourself."),
+    notes: [...new Set(all.flatMap((d) => d.notes))].slice(0, 10),
+  };
+}
+
+/**
  * A map from a draft made from files. A draft names files and pages loosely (a name without its ending, a range a
  * page too long), so each is held to a file that is there and to pages it has; a chapter in a file that is not
  * there is a draft that cannot be used.
@@ -88,7 +116,7 @@ export function assembleFromFiles(input: { slug: string; title: string; files: {
     // Files that do not say who wrote them are named for what they are, where a book has its author.
     slug: input.slug, title: input.title, author: input.draft.author || files,
     edition: tr(`${files}, ${total}쪽 (${input.on}에 올림)`, `${files}, ${total} page${total === 1 ? "" : "s"} (uploaded ${input.on})`),
-    basis: tr(`학습자가 올린 PDF 자료의 글에서 작성했다${input.digest ? "(자료가 길어 쪽마다 첫 부분만 보고 나눴다)" : ""}. 수업은 개념마다 적힌 쪽을 튜터가 읽고 쓴다.`, `Written from the text of the PDF material the learner uploaded${input.digest ? " (the material is long, so it was split by the first part of each page)" : ""}. For each lesson the tutor reads the pages named for the concept.`),
+    basis: tr(`학습자가 올린 PDF 자료의 글에서 작성했다${input.digest ? "(긴 자료는 쪽마다 첫 부분만 보고 나눴다)" : ""}. 수업은 개념마다 적힌 쪽을 튜터가 읽고 쓴다.`, `Written from the text of the PDF material the learner uploaded${input.digest ? " (long material was split by the first part of each page)" : ""}. For each lesson the tutor reads the pages named for the concept.`),
     parts: [{ title: null, chapters: chapters.map(({ number, title }) => ({ number, title })) }],
     draft: { chapters: chapters.map(({ number, concepts }) => ({ number, concepts })), sessions: input.draft.sessions, planNote: input.draft.planNote, notes: input.draft.notes },
     sources: input.files, where,
